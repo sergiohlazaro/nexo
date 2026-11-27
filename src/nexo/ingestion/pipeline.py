@@ -5,9 +5,11 @@ from __future__ import annotations
 from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
+from nexo.ai.provider import EmbeddingProvider
 from nexo.ingestion.chunking import chunk_units
 from nexo.ingestion.extractors import extract
 from nexo.ingestion.storage import original_path
+from nexo.search import semantic
 from nexo.storage.db import utcnow
 from nexo.storage.stores import WorkspaceHandle
 from nexo.storage.workspace_models import (
@@ -62,3 +64,31 @@ def process_version(handle: WorkspaceHandle, session: Session, version_id: int) 
         )
         .values(superseded_at=version.processed_at)
     )
+
+
+EMBED_DOCUMENT = "embed_document"
+SEMANTIC_PENDING = "Índice semántico pendiente"
+
+
+def embed_version(session: Session, version_id: int, embedder: EmbeddingProvider) -> int:
+    """Embed the chunks of a version that still lack a vector. Returns how many.
+
+    Raises AIUnavailableError (retry later) or ModelMismatchError (needs reindexing).
+    Checks the model before computing anything, so vectors are never mixed."""
+    version = session.get(DocumentVersion, version_id)
+    if version is None or version.document.deleted_at is not None:
+        return 0
+    info = semantic.index_info(session)
+    if info is not None and info.model != embedder.model:
+        raise semantic.ModelMismatchError(
+            f"El índice semántico de este espacio usa «{info.model}» y el modelo configurado "
+            f"es «{embedder.model}». Reindexa el espacio para cambiar de modelo."
+        )
+    chunks = semantic.chunks_without_vectors(session, version_id)
+    if chunks:
+        vectors = embedder.embed([c.text for c in chunks])
+        semantic.ensure_index(session, embedder.model, len(vectors[0]))
+        semantic.store_vectors(session, [(c.id, v) for c, v in zip(chunks, vectors, strict=True)])
+    if version.status_detail.startswith(SEMANTIC_PENDING) or "Reindexa" in version.status_detail:
+        version.status_detail = ""
+    return len(chunks)

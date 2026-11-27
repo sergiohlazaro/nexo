@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 
-from nexo.services import access, workspaces
+from nexo.services import access, audit, documents, workspaces
 from nexo.services.workspaces import WorkspaceError
 from nexo.web.helpers import nexo, workspace_view
 
@@ -81,7 +81,22 @@ def select():  # type: ignore[no-untyped-def]
 @bp.get("/w/<ws_uuid>/")
 @workspace_view("read")
 def dashboard(workspace, handle, _db):  # type: ignore[no-untyped-def]
-    return render_template("dashboard.html", stats=workspaces.stats(handle))
+    ctx = nexo()
+    return render_template(
+        "dashboard.html",
+        stats=workspaces.stats(handle),
+        embedding_model=ctx.embedder.model if ctx.embedder is not None else None,
+    )
+
+
+@bp.post("/w/<ws_uuid>/reindexar-semantico")
+@workspace_view("write")
+def reindex_semantic(workspace, _handle, db):  # type: ignore[no-untyped-def]
+    count = documents.reindex_semantic(db)
+    audit.record(g.gdb, "ws_reindex", user_id=g.user.id, workspace_id=workspace.id)
+    g.gdb.commit()
+    flash(f"Reindexación semántica en cola: {count} versiones de documentos.", "info")
+    return redirect(url_for("workspaces.dashboard", ws_uuid=workspace.uuid))
 
 
 @bp.route("/w/<ws_uuid>/editar", methods=["GET", "POST"])

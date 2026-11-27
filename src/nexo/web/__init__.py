@@ -8,7 +8,16 @@ from flask import Flask, url_for
 
 
 def register(app: Flask) -> None:
-    from nexo.web import auth, documents, errors, search, security, system, workspaces
+    from nexo.web import (
+        assistant,
+        auth,
+        documents,
+        errors,
+        search,
+        security,
+        system,
+        workspaces,
+    )
 
     static_root = Path(app.static_folder or "")
 
@@ -28,5 +37,5 @@ def register(app: Flask) -> None:
 
     security.init_app(app)
     errors.init_app(app)
-    for module in (auth, workspaces, documents, search, system):
+    for module in (auth, workspaces, documents, search, assistant, system):
         app.register_blueprint(module.bp)

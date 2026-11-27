@@ -5,13 +5,23 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from datetime import timedelta
 
 from sqlalchemy import select
 
+from nexo.ai.provider import AIResponseError, AIUnavailableError, EmbeddingProvider
 from nexo.config import Settings
 from nexo.ingestion.extractors import ExtractionError
-from nexo.ingestion.pipeline import PROCESS_DOCUMENT, process_version
+from nexo.ingestion.pipeline import (
+    EMBED_DOCUMENT,
+    PROCESS_DOCUMENT,
+    SEMANTIC_PENDING,
+    embed_version,
+    process_version,
+)
 from nexo.jobs import queue
+from nexo.search.semantic import ModelMismatchError
+from nexo.storage.db import utcnow
 from nexo.storage.global_models import Workspace
 from nexo.storage.stores import (
     GlobalStore,
@@ -25,19 +35,26 @@ from nexo.storage.workspace_models import (
     STATUS_PENDING,
     STATUS_PROCESSING,
     DocumentVersion,
+    Job,
 )
 
 log = logging.getLogger("nexo.worker")
 GENERIC_ERROR = "Error inesperado durante el procesamiento."
+AI_RETRY_DELAY = timedelta(seconds=60)
 
 
 class Worker:
     def __init__(
-        self, settings: Settings, global_store: GlobalStore, workspace_store: WorkspaceStore
+        self,
+        settings: Settings,
+        global_store: GlobalStore,
+        workspace_store: WorkspaceStore,
+        embedder: EmbeddingProvider | None = None,
     ) -> None:
         self.settings = settings
         self.global_store = global_store
         self.workspace_store = workspace_store
+        self.embedder = embedder
 
     def _workspaces(self) -> list[str]:
         with self.global_store.session() as s:
@@ -58,31 +75,36 @@ class Worker:
                     processed += 1
         return processed
 
-    def _run(self, handle: WorkspaceHandle, session, job) -> None:  # type: ignore[no-untyped-def]
-        version = session.get(DocumentVersion, job.target_id)
-        if job.kind != PROCESS_DOCUMENT:
+    def _run(self, handle: WorkspaceHandle, session, job: Job) -> None:  # type: ignore[no-untyped-def]
+        if job.kind == PROCESS_DOCUMENT:
+            self._process(handle, session, job)
+        elif job.kind == EMBED_DOCUMENT:
+            self._embed(handle, session, job)
+        else:
             queue.mark_failed(job, "Tipo de trabajo desconocido.")
             session.commit()
-            return
+
+    def _process(self, handle: WorkspaceHandle, session, job: Job) -> None:  # type: ignore[no-untyped-def]
+        version = session.get(DocumentVersion, job.target_id)
         if version is not None:
             version.status = STATUS_PROCESSING
             version.status_detail = ""
             session.commit()
         try:
             process_version(handle, session, job.target_id)
+            if (
+                self.embedder is not None
+                and version is not None
+                and not queue.pending_for(session, EMBED_DOCUMENT, version.id)
+            ):
+                queue.enqueue(session, EMBED_DOCUMENT, version.id, max_attempts=3)
             queue.mark_done(job)
             session.commit()
             log.info("job done ws=%s job=%s kind=%s", handle.uuid, job.id, job.kind)
         except Exception as exc:
             session.rollback()
             message = str(exc) if isinstance(exc, ExtractionError) else GENERIC_ERROR
-            log.warning(
-                "job failed ws=%s job=%s attempt=%s error=%s",
-                handle.uuid,
-                job.id,
-                job.attempts,
-                type(exc).__name__,
-            )
+            self._log_failure(handle, job, exc)
             exhausted = queue.mark_failed(job, message)
             if version is not None:
                 version.status = STATUS_ERROR if exhausted else STATUS_PENDING
@@ -90,6 +112,65 @@ class Worker:
                     message if exhausted else f"{message} Se reintentará automáticamente."
                 )
             session.commit()
+
+    def _embed(self, handle: WorkspaceHandle, session, job: Job) -> None:  # type: ignore[no-untyped-def]
+        if self.embedder is None:
+            queue.mark_failed(job, "No hay modelo de embeddings configurado.")
+            job.status = "failed"
+            session.commit()
+            return
+        version = session.get(DocumentVersion, job.target_id)
+        try:
+            count = embed_version(session, job.target_id, self.embedder)
+            queue.mark_done(job)
+            session.commit()
+            log.info(
+                "job done ws=%s job=%s kind=%s chunks=%s", handle.uuid, job.id, job.kind, count
+            )
+        except AIUnavailableError as exc:
+            # The AI being down is not the document's fault: retry later, keep attempts.
+            session.rollback()
+            job.attempts = max(job.attempts - 1, 0)
+            job.status = "pending"
+            job.lease_until = None
+            job.run_after = utcnow() + AI_RETRY_DELAY
+            job.last_error = str(exc)[:500]
+            if version is not None:
+                version.status_detail = f"{SEMANTIC_PENDING}: {exc}"
+            session.commit()
+            log.info(
+                "job deferred ws=%s job=%s kind=%s ai_unavailable", handle.uuid, job.id, job.kind
+            )
+        except ModelMismatchError as exc:
+            session.rollback()
+            job.attempts = job.max_attempts
+            queue.mark_failed(job, str(exc))
+            if version is not None:
+                version.status_detail = str(exc)
+            session.commit()
+        except Exception as exc:
+            session.rollback()
+            self._log_failure(handle, job, exc)
+            message = (
+                "Respuesta no válida del modelo de embeddings."
+                if isinstance(exc, AIResponseError)
+                else GENERIC_ERROR
+            )
+            exhausted = queue.mark_failed(job, message)
+            if version is not None and exhausted:
+                version.status_detail = f"Índice semántico: {message}"
+            session.commit()
+
+    @staticmethod
+    def _log_failure(handle: WorkspaceHandle, job: Job, exc: Exception) -> None:
+        log.warning(
+            "job failed ws=%s job=%s kind=%s attempt=%s error=%s",
+            handle.uuid,
+            job.id,
+            job.kind,
+            job.attempts,
+            type(exc).__name__,
+        )
 
     def heartbeat(self) -> None:
         path = self.settings.heartbeat_path

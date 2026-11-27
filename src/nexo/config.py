@@ -49,6 +49,11 @@ class Settings:
     llm_embedding_model: str = ""
     llm_timeout_s: float = 120.0
     allow_remote_llm: bool = False
+    # Let LM Studio load a model on demand (JIT) when NEXO needs it; unloaded after
+    # llm_ttl_s idle seconds. Off by default (ADR 0007): NEXO reports the model is not
+    # loaded instead of loading it.
+    llm_autoload: bool = False
+    llm_ttl_s: int = 600
     testing: bool = False
     extra_allowed_hosts: tuple[str, ...] = field(default_factory=tuple)
 
@@ -130,6 +135,8 @@ def load_settings(env_file: str | os.PathLike[str] | None = ".env") -> Settings:
         llm_embedding_model=env.get("NEXO_LLM_EMBEDDING_MODEL", ""),
         llm_timeout_s=timeout,
         allow_remote_llm=_as_bool(env.get("NEXO_ALLOW_REMOTE_LLM")),
+        llm_autoload=_as_bool(env.get("NEXO_LLM_AUTOLOAD")),
+        llm_ttl_s=int(env.get("NEXO_LLM_TTL_S", "600") or 600),
     )
 
 

@@ -15,7 +15,10 @@
       {% if ai.models %}<dt>Modelos ofrecidos</dt><dd>{{ ai.models | join(', ') }}</dd>{% endif %}
     </dl>
     {% if not ai.available %}<p class="hint">{{ ai.message }}</p>{% endif %}
-    <p class="hint">La generación de respuestas se incorporará en la Fase 3. NEXO solo admite servidores en este equipo salvo configuración explícita.</p>
+    <dl class="meta">
+      <dt>Carga bajo demanda</dt><dd>{{ 'Activada (se descarga tras ' ~ settings.llm_ttl_s ~ ' s sin uso)' if settings.llm_autoload else 'Desactivada: carga los modelos en LM Studio' }}</dd>
+    </dl>
+    <p class="hint">NEXO solo usa servidores de IA en este equipo salvo configuración explícita, ignora los proxies del entorno y nunca envía el razonamiento del modelo a la interfaz.</p>
   </section>
   <section class="card">
     <h2 class="card__title">Aplicación</h2>

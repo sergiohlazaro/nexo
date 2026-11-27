@@ -163,6 +163,12 @@ Conclusión: **ya hay dos modelos de embeddings multilingües adecuados**; no ha
 descargar nada. Para chat solo hay `qwen3.5-4b`, que se usará con el razonamiento desactivado
 y contexto reducido; su velocidad real se medirá al empezar la Fase 3.
 
+### 8.5. Chat reconfigurado (Fase 3, 27-11-2026)
+
+Con el contexto de `qwen3.5-4b` reducido a 8 192 tokens y `reasoning_effort: "none"`:
+15–17 tokens/s y respuestas del asistente de 13 s de mediana (máximo 29 s) en la evaluación
+de `tests/rag_eval/REPORT.md`.
+
 ## 9. Suposiciones
 
 - BitLocker en `C:`: **no comprobado** (`Get-BitLockerVolume` requiere privilegios de

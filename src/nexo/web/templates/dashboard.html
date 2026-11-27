@@ -36,14 +36,18 @@
   </article>
 </section>
 
-<div class="grid-2">
+{% set pct = (100 * stats.vectors / stats.chunks) | round | int if stats.chunks else 0 %}
+<div class="dash-grid">
   <section class="card">
-    <h2 class="card__title">Últimas incorporaciones</h2>
+    <div class="card__head">
+      <h2 class="card__title">Últimas incorporaciones</h2>
+      {% if stats.recent %}<a class="btn btn--small btn--ghost" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid) }}">Ver todos</a>{% endif %}
+    </div>
     {% if stats.recent %}
     <ul class="list">
       {% for doc_id, title, status in stats.recent %}
       <li class="list__item">
-        <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=doc_id) }}">{{ icon('file') }}{{ title }}</a>
+        <a class="list__link" href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=doc_id) }}" title="{{ title }}">{{ icon('file') }}<span class="list__text">{{ title }}</span></a>
         {{ status_badge(status) }}
       </li>
       {% endfor %}
@@ -57,14 +61,43 @@
     {% endif %}
   </section>
 
-  <section class="card">
-    <h2 class="card__title">Buscar en el espacio</h2>
-    <form class="search-inline" method="get" action="{{ url_for('search.index', ws_uuid=current_ws.uuid) }}" role="search">
-      <label class="visually-hidden" for="q-dash">Términos de búsqueda</label>
-      <input id="q-dash" name="q" type="search" placeholder="Nombre, sigla, código de política…">
-      <button class="btn btn--primary" type="submit">{{ icon('search') }}<span class="visually-hidden">Buscar</span></button>
-    </form>
-    <p class="hint">Búsqueda textual sobre los documentos indexados de este espacio. El asistente con IA llegará en la Fase 3.</p>
-  </section>
+  <div class="stack">
+    <section class="card">
+      <h2 class="card__title">Buscar en el espacio</h2>
+      <form class="search-inline" method="get" action="{{ url_for('search.index', ws_uuid=current_ws.uuid) }}" role="search">
+        <label class="visually-hidden" for="q-dash">Términos de búsqueda</label>
+        <input id="q-dash" name="q" type="search" placeholder="Nombre, sigla, código de política…">
+        <button class="btn btn--primary btn--icon" type="submit" aria-label="Buscar">{{ icon('search') }}</button>
+      </form>
+      <p class="hint">Para preguntas en lenguaje natural, usa el <a href="{{ url_for('assistant.index', ws_uuid=current_ws.uuid) }}">Asistente IA</a>.</p>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Índice semántico</h2>
+        {% if stats.semantic_model %}<span class="badge badge--success">{{ icon('check') }}Activo</span>
+        {% elif embedding_model %}<span class="badge badge--muted">Sin crear</span>
+        {% else %}<span class="badge badge--muted">Desactivado</span>{% endif %}
+      </div>
+      <div class="progress" role="progressbar" aria-label="Fragmentos con vector" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}">
+        <span class="progress__bar progress__bar--{{ pct // 10 * 10 }}"></span>
+      </div>
+      <p class="progress__label"><span data-stat="vectors">{{ stats.vectors }}</span> de {{ stats.chunks }} fragmentos con vector{% if stats.embeddings_pending %} · {{ stats.embeddings_pending }} en cola{% endif %}</p>
+      <dl class="meta meta--compact">
+        <dt>Modelo</dt><dd>{{ stats.semantic_model or embedding_model or 'Ninguno: búsqueda solo textual' }}</dd>
+      </dl>
+      {% if stats.semantic_model and embedding_model and stats.semantic_model != embedding_model %}
+      <p class="alert alert--warning">{{ icon('alert') }}<span>El índice se creó con «{{ stats.semantic_model }}» y el modelo configurado es «{{ embedding_model }}». Reindexa para usar el nuevo.</span></p>
+      {% elif embedding_model and stats.chunks and not stats.vectors and not stats.embeddings_pending %}
+      <p class="hint">Los documentos existentes aún no tienen vectores. Pulsa «Reindexar» para crearlos.</p>
+      {% endif %}
+      {% if embedding_model and current_ws.status == 'active' and stats.chunks %}
+      <form class="card__actions" method="post" action="{{ url_for('workspaces.reindex_semantic', ws_uuid=current_ws.uuid) }}" data-confirm="¿Reconstruir el índice semántico de todo el espacio? Se recalcularán los vectores de todos los documentos.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn--small" type="submit">{{ icon('refresh') }}Reindexar</button>
+      </form>
+      {% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

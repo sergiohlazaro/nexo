@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 from flask import Flask
 from flask_wtf import CSRFProtect
@@ -24,10 +25,17 @@ class NexoContext:
     settings: Settings
     global_store: GlobalStore
     workspace_store: WorkspaceStore
+    # AI providers (None when no model is configured). Typed loosely so tests can plug
+    # in fakes implementing nexo.ai.provider.EmbeddingProvider / LLMProvider.
+    embedder: Any = None
+    llm: Any = None
+    _client: Any = None
 
     def close(self) -> None:
         self.workspace_store.dispose_all()
         self.global_store.dispose()
+        if self._client is not None:
+            self._client.close()
 
 
 def open_stores(settings: Settings, migrate_global: bool = True) -> NexoContext:
@@ -41,7 +49,15 @@ def open_stores(settings: Settings, migrate_global: bool = True) -> NexoContext:
         global_store.upgrade()
     elif not global_store.is_current():
         raise ConfigError("La base global necesita migrarse: ejecuta `nexo db upgrade`.")
-    return NexoContext(settings, global_store, WorkspaceStore(settings))
+    ctx = NexoContext(settings, global_store, WorkspaceStore(settings))
+    if settings.llm_embedding_model or settings.llm_chat_model:
+        from nexo.ai.openai_compat import OpenAICompatProvider
+
+        client = OpenAICompatProvider(settings)
+        ctx._client = client
+        ctx.embedder = client if settings.llm_embedding_model else None
+        ctx.llm = client if settings.llm_chat_model else None
+    return ctx
 
 
 def create_app(settings: Settings | None = None) -> Flask:

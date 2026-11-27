@@ -3,8 +3,10 @@ with synthetic documents only."""
 
 from __future__ import annotations
 
+import hashlib
 import io
 import re
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -94,7 +96,74 @@ def upload(client: FlaskClient, ws: str, filename: str, data: bytes):
 
 def run_worker(app: Flask) -> int:
     ctx = app.extensions["nexo"]
-    return Worker(ctx.settings, ctx.global_store, ctx.workspace_store).run_once()
+    return Worker(
+        ctx.settings, ctx.global_store, ctx.workspace_store, embedder=ctx.embedder
+    ).run_once()
+
+
+def _fold(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+class FakeEmbedder:
+    """Deterministic bag-of-words embeddings: texts sharing words get similar vectors.
+    Lets semantic search be tested without LM Studio."""
+
+    dim = 256
+
+    def __init__(self, model: str = "fake-emb", dim: int = 256) -> None:
+        self.model = model
+        self.dim = dim
+        self.available = True
+        self.calls = 0
+
+    def embed(self, texts, *, query=False):
+        from nexo.ai.provider import AIUnavailableError
+
+        if not self.available:
+            raise AIUnavailableError("IA no disponible: servidor simulado parado.")
+        self.calls += 1
+        vectors = []
+        for text in texts:
+            v = [0.0] * self.dim
+            for word in re.findall(r"\w{3,}", _fold(text)):
+                v[int(hashlib.md5(word.encode()).hexdigest(), 16) % self.dim] += 1.0  # noqa: S324
+            v[0] += 0.01
+            norm = sum(x * x for x in v) ** 0.5
+            vectors.append([x / norm for x in v])
+        return vectors
+
+
+class FakeLLM:
+    """Scripted chat model: returns `self.reply` (dict, or a callable on the messages)."""
+
+    chat_model = "fake-chat"
+
+    def __init__(self) -> None:
+        self.reply = {"afirmaciones": [], "no_encontrado": []}
+        self.calls: list = []
+        self.available = True
+
+    def chat_json(self, messages, schema, schema_name, max_tokens=800):
+        from nexo.ai.provider import AIUnavailableError
+
+        if not self.available:
+            raise AIUnavailableError("IA no disponible: servidor simulado parado.")
+        self.calls.append(messages)
+        reply = self.reply(messages) if callable(self.reply) else self.reply
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+@pytest.fixture
+def ai(app):
+    """Attach fake AI providers to the app (and its worker)."""
+    ctx = app.extensions["nexo"]
+    ctx.embedder = FakeEmbedder()
+    ctx.llm = FakeLLM()
+    return ctx
 
 
 def build_pdf(pages: list[str], toc: list[tuple[int, str, int]] | None = None) -> bytes:

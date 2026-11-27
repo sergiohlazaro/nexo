@@ -16,9 +16,10 @@ from sqlalchemy.orm import Session, selectinload
 
 from nexo.config import Settings
 from nexo.ingestion import storage
-from nexo.ingestion.pipeline import PROCESS_DOCUMENT
+from nexo.ingestion.pipeline import EMBED_DOCUMENT, PROCESS_DOCUMENT
 from nexo.ingestion.validation import UploadRejectedError, detect_kind
 from nexo.jobs import queue
+from nexo.search import semantic
 from nexo.storage.db import utcnow
 from nexo.storage.stores import WorkspaceHandle
 from nexo.storage.workspace_models import (
@@ -301,3 +302,21 @@ def retry(session: Session, document: Document) -> None:
     version.status_detail = ""
     queue.enqueue(session, PROCESS_DOCUMENT, version.id)
     session.commit()
+
+
+def reindex_semantic(session: Session) -> int:
+    """Drop the semantic index and queue embeddings for every live version with chunks
+    (the configured model is registered again on the first job). Returns job count."""
+    semantic.reset_index(session)
+    session.execute(
+        delete(Job).where(Job.kind == EMBED_DOCUMENT, Job.status.in_(["pending", "failed"]))
+    )
+    version_ids = session.scalars(
+        select(DocumentVersion.id)
+        .join(Document)
+        .where(Document.deleted_at.is_(None), DocumentVersion.chunk_count > 0)
+    ).all()
+    for version_id in version_ids:
+        queue.enqueue(session, EMBED_DOCUMENT, version_id)
+    session.commit()
+    return len(version_ids)

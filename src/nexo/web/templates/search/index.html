@@ -35,6 +35,6 @@
     <label class="check"><input type="checkbox" name="anteriores" value="1"{% if include_superseded %} checked{% endif %}> Incluir versiones sustituidas</label>
   </div>
 </form>
-<p class="hint">Se ignoran tildes y mayúsculas. Todos los términos deben aparecer en el fragmento.</p>
+<p class="hint">Se ignoran tildes y mayúsculas. La parte textual exige todos los términos; la semántica encuentra también formulaciones distintas cuando la IA está disponible.</p>
 <div id="results">{% include "search/_results.html" %}</div>
 {% endblock %}

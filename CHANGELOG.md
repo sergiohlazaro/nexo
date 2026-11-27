@@ -5,6 +5,35 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Fase 3 — 27-11-2026 — Asistente RAG con citas validadas
+
+#### Añadido
+
+- Adaptador OpenAI-compatible (`ai/openai_compat.py`): destino solo loopback tras DNS,
+  proxies del entorno ignorados, `reasoning_effort: none` y razonamiento descartado, salida
+  `json_schema` estricta, una generación a la vez, carga bajo demanda opcional
+  (`NEXO_LLM_AUTOLOAD`, `NEXO_LLM_TTL_S`).
+- Índice semántico por espacio con `sqlite-vec` (modelo y dimensión registrados, nunca se
+  mezclan; reindexación desde el panel); trabajo `embed_document` que no gasta reintentos
+  cuando la IA no está disponible.
+- Búsqueda híbrida FTS5 + vectores con RRF; modo y motivo visibles en la búsqueda.
+- Asistente: contexto con alias por petición, prompt fijo con fragmentos como datos,
+  validación de citas en código, afirmaciones sin respaldo e «información no disponible»
+  aparte, avisos de fuentes caducadas o sustituidas, historial con citas trazables (indica
+  fuentes eliminadas). Migración `w0003`.
+- Evaluación RAG con corpus sintético (`tests/rag_eval/`) y pruebas con modelos reales
+  (`-m llm`). *Spike* de `sqlite-vec`.
+- Panel de inicio reorganizado con estado del índice semántico.
+
+#### Cambiado
+
+- Frases de ausencia («no se encuentra información…») del modelo pasan a «información no
+  disponible» en lugar de mostrarse como afirmaciones citadas.
+
+#### Dependencias
+
+sqlite-vec 0.1.9 (MIT/Apache-2.0).
+
 ### Fase 2 — 27-11-2026 — Repositorio documental completo
 
 #### Añadido

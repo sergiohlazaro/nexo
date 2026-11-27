@@ -156,6 +156,25 @@ Escenario de aceptación **I** (inyección): se prueba que los controles determi
 con independencia del modelo (un documento con instrucciones y alias falsos no produce citas
 no autorizadas ni HTML activo) y, por separado, el comportamiento del modelo (prueba `llm`).
 
+## 5 bis. Controles de LLM implementados (Fase 3, 27-11-2026)
+
+| Control | Dónde | Prueba |
+|---|---|---|
+| Autorización antes de recuperar: el orquestador solo recibe la sesión del espacio autorizado | `web/helpers.workspace_view`, `rag/orchestrator.py` | `test_context_never_includes_other_workspaces` |
+| Sin evidencia no se llama al modelo | `rag/orchestrator.py` | `test_no_evidence_does_not_call_the_model` |
+| Fragmentos como datos delimitados (`<<<`/`>>>`, delimitadores del documento neutralizados) y prompt de sistema fijo sin texto documental | `rag/context.py`, `rag/prompts.py` | `test_answer_with_valid_citation_links_to_the_page` |
+| Salida JSON con esquema; sin herramientas ni efectos laterales | `ai/openai_compat.py` | `tests/unit/test_ai_adapter.py` |
+| Citas por alias de la petición, validadas en código; afirmaciones sin cita válida mostradas aparte | `rag/citations.py` | `test_invented_citation_is_discarded_and_marked`, `tests/unit/test_citations.py` |
+| Salida escapada, sin HTML/Markdown activo ni enlaces o imágenes externas | plantillas Jinja2 + CSP | `test_prompt_injection_cannot_produce_active_content_or_foreign_citations` |
+| Razonamiento descartado (`reasoning_effort: none`, `reasoning_content`, `<think>`) | `ai/openai_compat.py` | `test_reasoning_is_discarded` |
+| Destino solo loopback tras DNS; proxies del entorno ignorados | `ai/openai_compat.py`, `ai/health.py` | `test_hostname_resolving_outside_loopback_is_blocked`, `test_proxy_environment_variables_are_ignored` |
+| Cada pregunta se responde sin el historial (evita memoria contaminada) | `services/conversations.py` | — (diseño) |
+| Fuentes caducadas o sustituidas señaladas; historial indica fuentes eliminadas | `rag/orchestrator.py`, plantilla del asistente | `test_expired_and_superseded_sources_produce_warnings`, `test_history_flags_sources_deleted_later` |
+| Comportamiento del modelo ante inyección, persona inexistente y paráfrasis | modelo real | `tests/llm/` (`-m llm`) y `tests/rag_eval/REPORT.md` |
+
+Limitación: la validación comprueba que cada cita existe y pertenece al contexto autorizado,
+no que el fragmento respalde semánticamente la frase (riesgo residual 5).
+
 ## 6. Riesgos residuales aceptados (MVP)
 
 1. Parser nativo de PDF sin aislamiento de contenedor.

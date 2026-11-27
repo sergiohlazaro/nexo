@@ -38,7 +38,11 @@
           {{ nav_item(none, 'file', 'Documentos') }}
           {{ nav_item(none, 'search', 'Buscar') }}
         {% endif %}
-        {{ nav_item(none, 'sparkles', 'Asistente IA', false, 'Fase 3') }}
+        {% if ws %}
+          {{ nav_item(url_for('assistant.index', ws_uuid=ws.uuid), 'sparkles', 'Asistente IA', ep and ep.startswith('assistant.')) }}
+        {% else %}
+          {{ nav_item(none, 'sparkles', 'Asistente IA') }}
+        {% endif %}
         <p class="nav__group">Conocimiento</p>
         {{ nav_item(none, 'compass', 'Explorador', false, 'Fase 4') }}
         {{ nav_item(none, 'users', 'Personas y equipos', false, 'Fase 4') }}

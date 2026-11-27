@@ -1,7 +1,7 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 2 — implementada y revisada en el navegador el 27-11-2026** (ver §4.1).
-Siguiente paso: Fase 3 (adaptador de IA, embeddings, búsqueda híbrida y respuestas con citas).
+**Fase actual: 3 — implementada, evaluada y revisada en el navegador el 27-11-2026** (ver §4.1).
+Siguiente paso: Fase 4 (entidades, aserciones, personas, equipos, procesos y revisión).
 
 ## 1. Fases
 
@@ -10,7 +10,7 @@ Siguiente paso: Fase 3 (adaptador de IA, embeddings, búsqueda híbrida y respue
 | 0 | Entorno, arquitectura, modelo de datos, flujos, amenazas, ADR, roadmap | ✅ Cerrada (27-11-2026) |
 | 1 | Base de la aplicación: Flask, bases global y por espacio, migraciones, usuario, espacios, layout, dashboard, errores, temas | ✅ Hecha (27-11-2026) |
 | 2 | Repositorio documental: carga, validación, worker, extracción, fragmentación, FTS5, visor, duplicados, versiones, eliminación | ✅ Hecha (27-11-2026). Fuera de alcance: cambios entre versiones (Fase 6) |
-| 3 | IA: adaptador, embeddings, `sqlite-vec`, búsqueda híbrida, RAG con citas validadas, historial, evaluación | ⏳ Pendiente |
+| 3 | IA: adaptador, embeddings, `sqlite-vec`, búsqueda híbrida, RAG con citas validadas, historial, evaluación | ✅ Hecha (27-11-2026) |
 | 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ⏳ Pendiente |
 | 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ⏳ Pendiente |
 | 6 | Agentes y habilidades, procesamiento incremental, cambios entre versiones, diagramas, parsing aislado | ⏳ Pendiente |
@@ -140,13 +140,22 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 | 2.20 | ✅ Prueba automática `tests/security/test_logging.py` (sin texto, nombres de fichero ni rutas) |
 | 2.21 | ✅ Medido: 1 000 fragmentos, mediana 5,6 ms y peor caso 7,3 ms (`uv run pytest -m perf -s`) |
 
+| Fase 3 | Estado |
+|---|---|
+| 3.1 | ✅ *Spike* `spikes/sqlite_vec_spike.py`: KNN sobre 10 000 × 1 024 en ~30 ms; borrado por *trigger* (ADR 0004) |
+| 3.2–3.4, 3.8, 3.10–3.14, 3.17 | ✅ Pruebas automáticas con proveedores simulados (`test_semantic`, `test_assistant`, `test_ai_adapter`, `test_citations`) |
+| 3.5 | ✅ `tests/llm` (paráfrasis encontrada por la híbrida y no por la léxica estricta) |
+| 3.6, 3.7, 3.9 | ✅ Controles deterministas en pruebas por defecto + comportamiento real en `tests/llm` (`uv run pytest -m llm`, 5/5) y revisión en Edge |
+| 3.15 | ✅ `tests/rag_eval/REPORT.md`: recuperación@8 17/17, respuesta 16/17, citas 17/17, sin documentación 5/5 |
+| 3.16 | ✅ Mediana 13,2 s, máximo 28,6 s por respuesta (qwen3.5-4b, contexto 8 k, GTX 1050) |
+
 ## 5. Incidencias abiertas
 
 - Fase 0: la llamada de prueba a `/v1/embeddings` provocó la carga JIT del modelo de
   embeddings en LM Studio (ver `docs/ENTORNO.md`).
 - Fase 0: el sandbox de Claude Code no estaba activo en la sesión (falta `socat`, sesión abierta
   en el directorio padre).
-- Fase 0: el chat local va a ≈ 1,3 tokens/s con la configuración actual.
+- ~~Fase 0: el chat local iba a ≈ 1,3 tokens/s~~ Resuelto: 15–17 tokens/s con contexto de 8 k y razonamiento desactivado.
 - Revisión de la interfaz (27-11-2026, Edge): corregidos el espaciado del login y de la
   búsqueda del inicio, las horas en UTC y la barra lateral. Arrastrar y soltar comprobado y
   coincidencias resaltadas también en el título del apartado.
@@ -154,3 +163,7 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
   (cambio de permisos bloqueado para el asistente; hazlo tú).
 - Fase 1: durante la prueba real LM Studio dejó de responder en `localhost:1234`; NEXO lo
   mostró correctamente como «IA no disponible».
+- Fase 3: el asistente responde cada pregunta sin el historial de la conversación (decisión de
+  seguridad); las preguntas de seguimiento deben ser autocontenidas.
+- Fase 3: el umbral de distancia semántica (0,70) y el corte de contexto (8 fragmentos,
+  12 000 caracteres) son iniciales; recalibrar con un conjunto de evaluación mayor.

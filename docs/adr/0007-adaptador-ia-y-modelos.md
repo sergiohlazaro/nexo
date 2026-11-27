@@ -75,3 +75,20 @@ mide al inicio de la Fase 3.
 - Con este hardware, una respuesta RAG de 300 tokens tardará decenas de segundos incluso bien
   configurado: la interfaz debe mostrar progreso y permitir cancelar.
 - El contexto disponible (8–16 k) limita el número de fragmentos por respuesta (≈ 6–10).
+
+## Actualización (27-11-2026, Fase 3) — implementación y medidas
+
+- **Razonamiento:** en LM Studio, `chat_template_kwargs.enable_thinking=false` no tiene efecto
+  con `qwen3.5-4b`; **`reasoning_effort: "none"` sí lo desactiva** (0 tokens de razonamiento).
+  El adaptador lo envía siempre y además descarta `reasoning_content` y bloques `<think>`.
+- **Velocidad medida** con contexto de 8 192 tokens y sin razonamiento: 15–17 tokens/s en la
+  GTX 1050 (frente a 1,3 tokens/s con 262 k de contexto en la Fase 0).
+- **Carga de modelos:** por defecto NEXO no provoca la carga JIT y avisa de que el modelo no
+  está cargado. `NEXO_LLM_AUTOLOAD=true` permite la carga bajo demanda con
+  `ttl = NEXO_LLM_TTL_S` (600 s por defecto) para que LM Studio lo descargue solo.
+- **Red:** el destino se comprueba en cada petición tras resolver el DNS (solo loopback) y
+  `httpx` se usa con `trust_env=False` para que ningún proxy del entorno desvíe el tráfico.
+- **Embeddings:** prefijo de consulta por modelo (instrucción para Qwen3-Embedding, ninguno
+  para bge-m3); vectores normalizados; lotes de 32.
+- **Generación:** salida con `json_schema` estricto, un reintento si el JSON no es válido y
+  una sola generación a la vez.

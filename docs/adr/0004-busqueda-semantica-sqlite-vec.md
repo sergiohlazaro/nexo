@@ -49,3 +49,21 @@ atómica y para que el aislamiento por espacio cubra también los vectores.
 - Cambiar de modelo de embeddings implica crear una tabla `vec0` nueva con la nueva dimensión
   y reindexar el espacio.
 - Las migraciones que toquen `chunk_vec` deben cargar la extensión en `env.py`.
+
+## Resultado del *spike* (27-11-2026, Fase 3)
+
+`spikes/sqlite_vec_spike.py` con `sqlite-vec` 0.1.9 (fijado en `uv.lock`) sobre el Python 3.13
+del sistema:
+
+| Medida | Resultado |
+|---|---|
+| Carga de la extensión | Correcta (`enable_load_extension` se vuelve a desactivar tras cargarla) |
+| 10 000 vectores × 1 024 `float32` | 40 MB en disco |
+| KNN k = 30, distancia coseno | mediana 29,6 ms · p95 31,2 ms · peor 32,9 ms |
+| Autobúsqueda | el propio vector a distancia 0 |
+| Borrado de 100 fragmentos | el *trigger* elimina sus 100 vectores en la misma transacción |
+
+Se confirma la decisión; el plan B (BLOB + NumPy) no hace falta. La tabla `chunk_vec` se crea
+al indexar el primer documento con la dimensión del modelo, y el modelo y la dimensión quedan
+en `workspace_meta`. Cambiar de modelo exige reindexar el espacio (botón en el panel del
+espacio).

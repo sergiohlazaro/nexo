@@ -90,7 +90,7 @@ class WorkspaceStore:
             if engine is not None:
                 self._engines.move_to_end(ws_uuid)
                 return engine
-            engine = make_engine(self.db_path(ws_uuid))
+            engine = make_engine(self.db_path(ws_uuid), load_vec=True)
             self._engines[ws_uuid] = engine
             while len(self._engines) > self.max_open:
                 _, old = self._engines.popitem(last=False)

@@ -16,6 +16,7 @@ dependencies = [
     "pymupdf>=2.2",
     "python-dotenv>=1.2.4",
     "sqlalchemy>=2.1.9",
+    "sqlite-vec>=0.1.9",
     "waitress>=3.0.2",
 ]
 
@@ -44,7 +45,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S104", "S105", "S106", "S108", "S603"]
 # Disposable proofs of concept (CLAUDE.md): long synthetic sentences, loopback HTTP.
-"spikes/**" = ["E501", "S310"]
+"spikes/**" = ["E501", "S101", "S310", "S311"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

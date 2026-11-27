@@ -71,6 +71,21 @@
     if (message && !window.confirm(message)) event.preventDefault();
   });
 
+  // Long-running forms (assistant): <form data-busy="Texto"> shows progress and
+  // prevents double submission.
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    var text = form.getAttribute("data-busy");
+    if (!text || event.defaultPrevented) return;
+    var button = form.querySelector("button[type=submit]");
+    var status = form.querySelector("[data-busy-text]");
+    if (button) {
+      button.disabled = true;
+      button.classList.add("is-busy");
+    }
+    if (status) status.textContent = text;
+  });
+
   // Auto-submit selects marked with data-autosubmit (workspace selector, filters).
   // data-autosubmit="required" only submits when a value is chosen.
   document.addEventListener("change", function (event) {

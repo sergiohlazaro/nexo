@@ -1,5 +1,11 @@
 {% from "components.html" import icon %}
 {% if query %}
+  {% if result %}
+  <p class="search-mode">
+    {% if result.mode == 'hybrid' %}<span class="badge badge--info">{{ icon('sparkles') }}Búsqueda híbrida</span> <span class="muted">coincidencia exacta + significado</span>
+    {% else %}<span class="badge badge--muted">{{ icon('search') }}Búsqueda solo textual</span>{% for notice in result.notices %} <span class="muted">{{ notice }}</span>{% endfor %}{% endif %}
+  </p>
+  {% endif %}
   {% if hits %}
   <p class="results__count">{{ hits | length }} resultado{{ 's' if hits | length != 1 }}{% if hits | length == 20 %} (se muestran los 20 más relevantes){% endif %}</p>
   <ol class="results">

@@ -33,6 +33,7 @@ def check_ai(base_url: str, use_cache: bool = True) -> AIStatus:
             base_url.rstrip("/") + "/models",
             timeout=httpx.Timeout(3.0, connect=1.5),
             follow_redirects=False,
+            trust_env=False,  # never through an environment proxy
         )
         resp.raise_for_status()
         models = [m["id"] for m in resp.json().get("data", []) if isinstance(m, dict) and "id" in m]

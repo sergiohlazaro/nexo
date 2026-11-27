@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from nexo.ingestion.pipeline import EMBED_DOCUMENT
+from nexo.search import semantic
 from nexo.services import audit
 from nexo.storage.db import utcnow
 from nexo.storage.global_models import Area, Workspace, WorkspaceMembership
@@ -20,6 +22,7 @@ from nexo.storage.workspace_models import (
     Chunk,
     Document,
     DocumentVersion,
+    Job,
 )
 
 log = logging.getLogger(__name__)
@@ -141,6 +144,9 @@ class WorkspaceStats:
     in_progress: int
     errors: int
     recent: list[tuple[int, str, str]]  # (document_id, title, status)
+    vectors: int = 0
+    semantic_model: str | None = None
+    embeddings_pending: int = 0
 
 
 def stats(handle: WorkspaceHandle) -> WorkspaceStats:
@@ -169,10 +175,20 @@ def stats(handle: WorkspaceHandle) -> WorkspaceStats:
             .order_by(DocumentVersion.created_at.desc(), DocumentVersion.id.desc())
             .limit(5)
         ).all()
+        info = semantic.index_info(s)
+        vectors = semantic.vector_count(s)
+        embeddings_pending = s.scalar(
+            select(func.count())
+            .select_from(Job)
+            .where(Job.kind == EMBED_DOCUMENT, Job.status.in_(["pending", "running"]))
+        )
     return WorkspaceStats(
         documents=documents or 0,
         chunks=chunks or 0,
         in_progress=in_progress or 0,
         errors=errors or 0,
         recent=[(r.id, r.title, r.status) for r in recent_rows],
+        vectors=vectors,
+        semantic_model=info.model if info else None,
+        embeddings_pending=embeddings_pending or 0,
     )
