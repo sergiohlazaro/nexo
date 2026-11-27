@@ -45,6 +45,18 @@ anfitrión. Modelos cargados: `qwen3.5-4b` (chat, razonamiento, Q4_K_S) y
 | Chat | Un modelo **instruct de 3–4 B sin razonamiento** (p. ej. variante *Instruct* de Qwen 3/3.5 de 4 B, Gemma 3 4B, Llama 3.2 3B) en Q4_K_M | Cabe completo en 4 GB con contexto 8–16 k |
 | Configuración LM Studio | Contexto **8 192–16 384**, *GPU offload* máximo, *Flash Attention* si está disponible, carga JIT desactivada | La caché KV con 262 k de contexto no cabe en VRAM |
 
+**Actualización (27-11-2026):** en `D:\LLMs\modelos` ya están `bge-m3` (Q8_0) y
+`Qwen3-Embedding-0.6B` (Q8_0), ambos de 1024 dimensiones, además de `qwen3.5-4b`
+(ver `docs/ENTORNO.md` §8.3). No hay que descargar nada. Elección provisional de
+embeddings: **`bge-m3`** (no necesita instrucción en la consulta y tiene un contexto de
+8 192 tokens, suficiente para fragmentos de ~1 500 caracteres), salvo que una comparación
+con documentos sintéticos en español favorezca claramente a `Qwen3-Embedding-0.6B`.
+Primera comparación (12 preguntas, `docs/ENTORNO.md` §8.4): empate en aciertos (12/12);
+Qwen3 con más margen medio (0,166 frente a 0,112) y bge-m3 con mejor peor caso (0,058
+frente a 0,028). Se mantiene `bge-m3` y se decide definitivamente con la evaluación de la
+Fase 3. El
+adaptador debe admitir un prefijo de consulta configurable por modelo para poder usar Qwen3.
+
 Si `qwen3.5-4b` permite desactivar el razonamiento de forma fiable y alcanza una velocidad
 aceptable (objetivo orientativo ≥ 8 tokens/s) con contexto reducido, puede mantenerse. Se
 mide al inicio de la Fase 3.

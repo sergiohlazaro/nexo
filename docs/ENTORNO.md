@@ -126,6 +126,43 @@ Causas probables (una sola medición, sin aislar):
 2. Los dos modelos compiten por la VRAM (3,6 / 4 GB en uso).
 3. Windows con ≈ 2 GB de RAM libre (WSL2 reserva hasta 9 GB) → posible paginación.
 
+### 8.3. Modelos disponibles en disco (`D:\LLMs\modelos`)
+
+Inventario del 27-11-2026, leído de las cabeceras GGUF sin cargar nada. LM Studio los lista
+todos (`/api/v0/models`) en estado `not-loaded`.
+
+| Fichero | Identificador en LM Studio | Tipo | Parámetros | Dimensión | Contexto | Notas |
+|---|---|---|---|---|---|---|
+| `gpustack/bge-m3-GGUF/bge-m3-Q8_0.gguf` (0,59 GB) | `text-embedding-bge-m3` | embeddings | 567 M | 1024 | 8 192 | Multilingüe, arquitectura BERT, *pooling* CLS. No necesita prefijos |
+| `Qwen/Qwen3-Embedding-0.6B-GGUF/Qwen3-Embedding-0.6B-Q8_0.gguf` (0,60 GB) | `text-embedding-qwen3-embedding-0.6b` | embeddings | 0,6 B | 1024 | 32 768 | Multilingüe, *pooling* último token. Las consultas deben llevar una instrucción (`Instruct: …\nQuery: …`) |
+| `unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_S.gguf` (2,41 GB) | `qwen3.5-4b` | chat | 4 B | 2560 | 262 144 | Modelo de razonamiento; su plantilla admite `enable_thinking`, así que el razonamiento se puede desactivar desde la petición |
+| `lmstudio-community/Qwen3.5-4B-GGUF/mmproj-Qwen3.5-4B-BF16.gguf` (0,63 GB) | — | proyector de visión | 334 M | — | — | Solo para imágenes; NEXO no lo necesita |
+
+El modelo `text-embedding-nomic-embed-text-v1.5` que también aparece en LM Studio no está en
+esta carpeta (está en la ubicación por defecto de LM Studio) y queda descartado (§8.1).
+
+### 8.4. Comparación de embeddings en español (27-11-2026)
+
+Banco sintético: 12 pasajes inventados sobre seguridad, RR. HH. y operación, y 12 preguntas
+formuladas con otras palabras (11 en español y 1 en inglés). Cada pregunta tiene un único
+pasaje correcto. Margen = similitud del correcto menos la del mejor incorrecto. Los modelos
+se cargaron bajo demanda con TTL de 120 s (autorizado).
+
+| Modelo | Acierto en 1.ª posición | MRR | Margen medio | Margen mínimo | Carga + 1.ª petición | 12 pasajes |
+|---|---|---|---|---|---|---|
+| `bge-m3` | 12/12 | 1,000 | 0,112 | **0,058** | 3,5 s | 0,49 s |
+| `Qwen3-Embedding-0.6B` (con instrucción en la consulta) | 12/12 | 1,000 | **0,166** | 0,028 | 2,1 s | 0,52 s |
+
+Lectura: los dos recuperan bien en español y entre idiomas, a diferencia de nomic (§8.1).
+Qwen3 separa más en promedio; bge-m3 tiene el peor caso más holgado y no necesita
+instrucción. Con 12 preguntas la diferencia **no es concluyente**: se repetirá con el
+conjunto de evaluación de la Fase 3 (criterio 3.15, ≥ 20 preguntas). Con los dos cargados
+a la vez, la VRAM usada fue de 2,2 / 4 GB.
+
+Conclusión: **ya hay dos modelos de embeddings multilingües adecuados**; no hace falta
+descargar nada. Para chat solo hay `qwen3.5-4b`, que se usará con el razonamiento desactivado
+y contexto reducido; su velocidad real se medirá al empezar la Fase 3.
+
 ## 9. Suposiciones
 
 - BitLocker en `C:`: **no comprobado** (`Get-BitLockerVolume` requiere privilegios de
