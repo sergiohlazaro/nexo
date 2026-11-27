@@ -59,7 +59,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label class="visually-hidden" for="ws-select">Espacio de trabajo activo</label>
           <span class="ws-select__icon" aria-hidden="true">{{ icon('folder') }}</span>
-          <select id="ws-select" name="ws" data-autosubmit>
+          <select id="ws-select" name="ws" data-autosubmit="required">
             {% if not ws %}<option value="" selected disabled>Elige un espacio…</option>{% endif %}
             {% for item in nav_workspaces %}
               <option value="{{ item.uuid }}" {% if ws and item.uuid == ws.uuid %}selected{% endif %}>{{ item.name }}</option>

@@ -14,6 +14,8 @@ from pathlib import Path
 import pymupdf
 from markdown_it import MarkdownIt
 
+from nexo.ingestion import docx
+
 MAX_PDF_PAGES = 2000
 # C0 control characters except tab, newline and carriage return. They carry no meaning in
 # text and some are used internally as highlight markers by the search.
@@ -54,6 +56,8 @@ def extract(kind: str, path: Path) -> ExtractedDocument:
 def _extract_raw(kind: str, path: Path) -> ExtractedDocument:
     if kind == "pdf":
         return _extract_pdf(path)
+    if kind == "docx":
+        return _extract_docx(path)
     text = path.read_bytes().decode("utf-8-sig")
     if kind == "markdown":
         return _extract_markdown(text)
@@ -61,6 +65,17 @@ def _extract_raw(kind: str, path: Path) -> ExtractedDocument:
         stripped = text.strip()
         return ExtractedDocument(units=[Unit(None, "", stripped)] if stripped else [])
     raise ExtractionError("Formato sin extractor.")
+
+
+def _extract_docx(path: Path) -> ExtractedDocument:
+    try:
+        sections = docx.extract_sections(path)
+    except docx.DocxReadError as exc:
+        raise ExtractionError(str(exc)) from exc
+    result = ExtractedDocument(units=[Unit(None, sp, text) for sp, text in sections])
+    if not result.units:
+        result.warnings.append("El documento Word no contiene texto.")
+    return result
 
 
 def _extract_pdf(path: Path) -> ExtractedDocument:

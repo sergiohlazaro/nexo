@@ -14,11 +14,13 @@ from flask import (
 
 from nexo.ingestion.storage import TooLargeError
 from nexo.services import audit, documents
-from nexo.storage.workspace_models import STATUS_PENDING, STATUS_PROCESSING
+from nexo.services.documents import MetadataError
+from nexo.storage.workspace_models import CONFIDENTIALITY, STATUS_PENDING, STATUS_PROCESSING
 from nexo.web.helpers import nexo, workspace_view
 
 bp = Blueprint("documents", __name__, url_prefix="/w/<ws_uuid>/documentos")
 MAX_FILES_PER_UPLOAD = 20
+ACCEPT = ".pdf,.docx,.md,.markdown,.txt"
 
 STATUS_LABELS = {
     "pending": "Pendiente",
@@ -27,7 +29,7 @@ STATUS_LABELS = {
     "completed_with_warnings": "Completado con advertencias",
     "error": "Error",
 }
-KIND_LABELS = {"pdf": "PDF", "markdown": "Markdown", "text": "Texto"}
+KIND_LABELS = {"pdf": "PDF", "markdown": "Markdown", "text": "Texto", "docx": "Word"}
 
 
 @bp.app_template_filter("status_label")
@@ -61,13 +63,38 @@ def _document_or_404(db, document_id: int):  # type: ignore[no-untyped-def]
     return doc
 
 
+def _requested_version(doc):  # type: ignore[no-untyped-def]
+    """?version=<id> must name a version of *this* document; default: effective one."""
+    raw = request.args.get("version")
+    if raw is None:
+        return doc.effective_version
+    if not raw.isdigit():
+        abort(404)
+    version = documents.get_version(doc, int(raw))
+    if version is None:
+        abort(404)
+    return version
+
+
+def _int_arg(name: str) -> int | None:
+    raw = request.args.get(name, "")
+    return int(raw) if raw.isdigit() else None
+
+
 @bp.get("")
 @workspace_view("read")
 def index(workspace, handle, db):  # type: ignore[no-untyped-def]
+    category_id = _int_arg("categoria")
+    tag = request.args.get("etiqueta", "").strip()[:60] or None
     return render_template(
         "documents/index.html",
-        documents=documents.list_documents(db),
+        documents=documents.list_documents(db, category_id=category_id, tag=tag),
+        categories=documents.categories(db),
+        tags=documents.tags_in_use(db),
+        selected_category=category_id,
+        selected_tag=tag,
         max_upload_mb=nexo().settings.max_upload_mb,
+        accept=ACCEPT,
     )
 
 
@@ -95,12 +122,21 @@ def upload(workspace, handle, _db):  # type: ignore[no-untyped-def]
 @workspace_view("read")
 def detail(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def]
     doc = _document_or_404(db, document_id)
-    version = doc.current_version
+    version = _requested_version(doc)
+    chunks = documents.chunks_of(db, version.id)
     return render_template(
         "documents/detail.html",
         doc=doc,
         version=version,
-        chunks=documents.chunks_of(db, version.id),
+        latest=doc.current_version,
+        effective=doc.effective_version,
+        chunks=chunks,
+        toc=documents.table_of_contents(chunks),
+        categories=documents.categories(db),
+        confidentiality=CONFIDENTIALITY,
+        accept=ACCEPT,
+        form=None,
+        error=None,
     )
 
 
@@ -115,7 +151,7 @@ def row(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def
 @workspace_view("read")
 def original(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def]
     doc = _document_or_404(db, document_id)
-    version = doc.current_version
+    version = _requested_version(doc)
     path = documents.original_file(handle, version)
     if not path.is_file():
         abort(404)
@@ -128,6 +164,67 @@ def original(workspace, handle, db, document_id: int):  # type: ignore[no-untype
     )
 
 
+@bp.post("/<int:document_id>/version")
+@workspace_view("write")
+def new_version(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def]
+    doc = _document_or_404(db, document_id)
+    file = request.files.get("file")
+    if file is None or not file.filename:
+        flash("Selecciona el fichero de la nueva versión.", "error")
+    else:
+        try:
+            result = documents.upload_version(
+                handle,
+                nexo().settings,
+                doc.id,
+                file.filename,
+                file.stream,
+                request.form.get("version_label", ""),
+            )
+        except TooLargeError:
+            abort(413)
+        flash(f"{result.filename}: {result.message}", "success" if result.ok else "error")
+    return redirect(url_for("documents.detail", ws_uuid=workspace.uuid, document_id=doc.id))
+
+
+@bp.post("/<int:document_id>/metadatos")
+@workspace_view("write")
+def metadata(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def]
+    doc = _document_or_404(db, document_id)
+    fields = (
+        "title",
+        "category",
+        "tags",
+        "owner_department",
+        "confidentiality",
+        "document_date",
+        "valid_until",
+    )
+    form = {k: request.form.get(k, "")[:2000] for k in fields}
+    try:
+        documents.update_metadata(db, doc, form)
+    except MetadataError as exc:
+        db.rollback()
+        version = doc.effective_version
+        chunks = documents.chunks_of(db, version.id)
+        return render_template(
+            "documents/detail.html",
+            doc=doc,
+            version=version,
+            latest=doc.current_version,
+            effective=version,
+            chunks=chunks,
+            toc=documents.table_of_contents(chunks),
+            categories=documents.categories(db),
+            confidentiality=CONFIDENTIALITY,
+            accept=ACCEPT,
+            form=form,
+            error=str(exc),
+        ), 400
+    flash("Metadatos guardados.", "success")
+    return redirect(url_for("documents.detail", ws_uuid=workspace.uuid, document_id=doc.id))
+
+
 @bp.post("/<int:document_id>/eliminar")
 @workspace_view("write")
 def delete(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def]
@@ -138,7 +235,7 @@ def delete(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-
         g.gdb, "doc_delete", user_id=g.user.id, workspace_id=workspace.id, document_id=document_id
     )
     g.gdb.commit()
-    flash(f"«{title}» eliminado junto con sus fragmentos e índice.", "success")
+    flash(f"«{title}» eliminado junto con sus versiones, fragmentos e índice.", "success")
     return redirect(url_for("documents.index", ws_uuid=workspace.uuid))
 
 

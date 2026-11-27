@@ -490,6 +490,13 @@ erDiagram
 
 Notas de diseño:
 
+- **Implementado en la Fase 2 (migración `w0002`):** `category`, `tag` y `document_tag`; en
+  `document`, `category_id`, `owner_department`, `confidentiality`, `document_date` y
+  `valid_until`; en `document_version`, `version_label`, `supersedes_id` y `superseded_at`.
+  `category_id` y `supersedes_id` no llevan `FOREIGN KEY` en el esquema: añadirla en SQLite
+  exige reconstruir la tabla, lo que borraría en cascada los fragmentos (ver la migración).
+  Una versión pasa a «sustituida» solo cuando la nueva termina de procesarse.
+
 - **Entidades + aserciones** en lugar de tablas `Person`, `Team`, `Responsibility`… separadas
   (ADR 0009): una persona es una `ENTITY(type=person)`; su cargo, equipo o responsabilidades son
   `ASSERTION` con procedencia y estado. Así no se duplica la información entre tablas

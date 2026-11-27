@@ -14,7 +14,7 @@ Uso individual, local-first, sin dependencias cloud obligatorias.
 
 ## Estado actual
 
-Fase: **1 — Base de la aplicación + vertical documental: implementada, pendiente de revisión manual** (27-11-2026). Siguiente: revisión de la interfaz en el navegador y resto de la Fase 2 (actualiza esta línea al cerrar cada fase).
+Fase: **2 — Repositorio documental: hecha y revisada en el navegador** (27-11-2026). Siguiente: **Fase 3** (actualiza esta línea al cerrar cada fase).
 
 ## Decisiones (aprobadas en la Fase 0, 27-11-2026)
 
@@ -32,7 +32,7 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 | Trabajos | Tabla `job` **en la base de cada espacio** (atómica con el documento), reclamación `UPDATE … RETURNING` con *lease*, reintentos exponenciales. `nexo serve` arranca web + worker (subproceso supervisado) | 🔄 | 0006 |
 | IA | Adaptador OpenAI-compatible (`httpx`), solo loopback, salida JSON con esquema, descarta razonamiento, no provoca carga JIT. LM Studio en `http://localhost:1234/v1` | ✅ | 0007 |
 | Modelos | Embeddings **multilingües** (`bge-m3` o `Qwen3-Embedding-0.6B`); el `nomic-embed-text-v1.5` actual no sirve para español. Chat instruct 3–4 B sin razonamiento, contexto 8–16 k | 🔄 | 0007 |
-| Extracción | PDF con **PyMuPDF (AGPL-3.0, uso personal)** detrás de `Extractor`; alternativa pypdfium2. DOCX con `python-docx` + control de ZIP + `defusedxml` | 🔄 | 0008 |
+| Extracción | PDF con **PyMuPDF (AGPL-3.0, uso personal)** detrás de `Extractor`; alternativa pypdfium2. DOCX con `zipfile` + `defusedxml` y control de ZIP propio (sin python-docx) | 🔄 | 0008 |
 | Conocimiento | **Entidades + aserciones** (sujeto–predicado–objeto) con `origin` (`explicit`, `extracted`, `inferred`, `manual`), `review_status`, vigencia y `evidence` → fragmento | 🔄 | 0009 |
 | Citas | El LLM cita **alias por petición** (`F1…Fn`); el código valida contra el mapa de fragmentos recuperados y autorizados | 🔄 | 0010 |
 | Dependencias | **uv** + `uv.lock`, Python 3.13 del sistema (`requires-python >= 3.12`) | 🔄 | 0012 |

@@ -6,10 +6,10 @@ SQL; they are not mapped here.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Integer, String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy import Column, ForeignKey, Integer, String, Table, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, foreign, mapped_column, relationship
 
 from nexo.storage.db import utcnow
 
@@ -19,6 +19,15 @@ STATUS_PROCESSING = "processing"
 STATUS_COMPLETED = "completed"
 STATUS_WARNINGS = "completed_with_warnings"
 STATUS_ERROR = "error"
+DONE_STATUSES = (STATUS_COMPLETED, STATUS_WARNINGS)
+
+# Confidentiality levels accepted for documents (stored value -> label).
+CONFIDENTIALITY = {
+    "publica": "Pública",
+    "interna": "Interna",
+    "confidencial": "Confidencial",
+    "restringida": "Restringida",
+}
 
 
 class WorkspaceBase(DeclarativeBase):
@@ -32,6 +41,28 @@ class WorkspaceMeta(WorkspaceBase):
     value: Mapped[str] = mapped_column(Text)
 
 
+class Category(WorkspaceBase):
+    __tablename__ = "category"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), unique=True)
+
+
+class Tag(WorkspaceBase):
+    __tablename__ = "tag"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+
+
+document_tag = Table(
+    "document_tag",
+    WorkspaceBase.metadata,
+    Column("document_id", ForeignKey("document.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tag.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
 class Document(WorkspaceBase):
     __tablename__ = "document"
 
@@ -39,14 +70,48 @@ class Document(WorkspaceBase):
     title: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     deleted_at: Mapped[datetime | None]
+    # No FOREIGN KEY in the schema (see migration w0002); integrity kept by services.
+    category_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    owner_department: Mapped[str] = mapped_column(String(120), default="")
+    confidentiality: Mapped[str] = mapped_column(String(20), default="")
+    document_date: Mapped[date | None]
+    valid_until: Mapped[date | None]
 
     versions: Mapped[list[DocumentVersion]] = relationship(
         back_populates="document", order_by="DocumentVersion.id"
     )
+    category: Mapped[Category | None] = relationship(
+        primaryjoin=lambda: foreign(Document.category_id) == Category.id,
+        viewonly=True,
+        lazy="joined",
+    )
+    tags: Mapped[list[Tag]] = relationship(
+        secondary=document_tag, order_by=lambda: Tag.name, lazy="selectin"
+    )
 
     @property
     def current_version(self) -> DocumentVersion | None:
+        """Latest uploaded version (its status is the one shown in lists)."""
         return self.versions[-1] if self.versions else None
+
+    @property
+    def effective_version(self) -> DocumentVersion | None:
+        """Version treated as current: the newest processed one not superseded.
+
+        While a new version is still being processed (or if it failed), the previous
+        one remains the effective version."""
+        for version in reversed(self.versions):
+            if version.superseded_at is None and version.status in DONE_STATUSES:
+                return version
+        return self.current_version
+
+    @property
+    def is_expired(self) -> bool:
+        return self.valid_until is not None and self.valid_until < date.today()
+
+    @property
+    def confidentiality_label(self) -> str:
+        return CONFIDENTIALITY.get(self.confidentiality, "")
 
 
 class DocumentVersion(WorkspaceBase):
@@ -55,7 +120,7 @@ class DocumentVersion(WorkspaceBase):
     id: Mapped[int] = mapped_column(primary_key=True)
     document_id: Mapped[int] = mapped_column(ForeignKey("document.id", ondelete="CASCADE"))
     original_filename: Mapped[str] = mapped_column(String(255))
-    kind: Mapped[str] = mapped_column(String(16))  # pdf | markdown | text
+    kind: Mapped[str] = mapped_column(String(16))  # pdf | markdown | text | docx
     mime_type: Mapped[str] = mapped_column(String(80))
     sha256: Mapped[str] = mapped_column(String(64), index=True)
     size_bytes: Mapped[int] = mapped_column(Integer)
@@ -65,6 +130,9 @@ class DocumentVersion(WorkspaceBase):
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     processed_at: Mapped[datetime | None]
+    version_label: Mapped[str] = mapped_column(String(40), default="")
+    supersedes_id: Mapped[int | None] = mapped_column(Integer)
+    superseded_at: Mapped[datetime | None]
 
     document: Mapped[Document] = relationship(back_populates="versions")
 

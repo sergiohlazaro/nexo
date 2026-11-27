@@ -4,11 +4,15 @@
   <p class="results__count">{{ hits | length }} resultado{{ 's' if hits | length != 1 }}{% if hits | length == 20 %} (se muestran los 20 más relevantes){% endif %}</p>
   <ol class="results">
     {% for hit in hits %}
-    {% set detail_url = url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=hit.document_id) %}
+    {% set vparam = hit.version_id if hit.superseded else none %}
+    {% set detail_url = url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=hit.document_id, version=vparam) %}
+    {% set original_url = url_for('documents.original', ws_uuid=current_ws.uuid, document_id=hit.document_id, version=vparam) %}
     <li class="result card">
       <div class="result__head">
         <a class="result__title" href="{{ detail_url }}#f{{ hit.chunk_id }}">{{ icon('file') }}{{ hit.title }}</a>
         <span class="result__loc">
+          {% if hit.superseded %}<span class="badge badge--warning">{{ icon('archive') }}Versión sustituida{% if hit.version_label %} ({{ hit.version_label }}){% endif %}</span>{% endif %}
+          {% if hit.expired %}<span class="badge badge--warning">{{ icon('clock') }}Caducado</span>{% endif %}
           {% if hit.page %}<span class="badge badge--muted">Página {{ hit.page }}</span>{% endif %}
           {% if hit.section_path %}<span class="badge badge--muted result__section">{{ hit.section_html }}</span>{% endif %}
         </span>
@@ -16,7 +20,7 @@
       <p class="result__snippet">{{ hit.snippet }}</p>
       <div class="result__actions">
         {% if hit.kind == 'pdf' and hit.page %}
-        <a class="btn btn--small" href="{{ url_for('documents.original', ws_uuid=current_ws.uuid, document_id=hit.document_id) }}#page={{ hit.page }}" target="_blank" rel="noopener">{{ icon('external') }}Abrir en la página {{ hit.page }}</a>
+        <a class="btn btn--small" href="{{ original_url }}#page={{ hit.page }}" target="_blank" rel="noopener">{{ icon('external') }}Abrir en la página {{ hit.page }}</a>
         {% endif %}
         <a class="btn btn--small btn--ghost" href="{{ detail_url }}#f{{ hit.chunk_id }}">Ver fragmento</a>
       </div>

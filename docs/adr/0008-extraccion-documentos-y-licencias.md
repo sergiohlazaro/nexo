@@ -31,8 +31,7 @@ licencia comercial o cambiar de biblioteca. Por eso el extractor va detrás de u
 - Mantener `pypdfium2` como sustituto documentado (licencia permisiva) si cambian las
   condiciones de uso.
 - Otros formatos del MVP: TXT/Markdown con la biblioteca estándar y `markdown-it-py` (MIT) para
-  apartados; **DOCX** con `python-docx` (MIT), abriendo el ZIP antes con control de ratio de
-  descompresión y `defusedxml`.
+  apartados; **DOCX**: ver la actualización al final de este ADR.
 - OCR (Tesseract/OCRmyPDF) fuera del MVP.
 - Endurecimiento: límites de páginas y de tiempo por documento, procesamiento solo en el
   worker, sin ejecutar JavaScript ni adjuntos del PDF. Aislamiento en contenedor sin red en una
@@ -47,3 +46,21 @@ licencia comercial o cambiar de biblioteca. Por eso el extractor va detrás de u
 
 - Dependencia AGPL en un proyecto personal; documentada.
 - Hay que vigilar las actualizaciones de seguridad de PyMuPDF.
+
+## Actualización (27-11-2026, Fase 2) — DOCX sin python-docx
+
+Se descarta `python-docx` (arrastra `lxml`, una biblioteca nativa) en favor de leer el
+contenedor con `zipfile` de la biblioteca estándar y el XML con **`defusedxml`** (pura
+Python, licencia PSF), aprobado por el usuario. Motivos: una dependencia menor, y el control
+del ZIP lo hace NEXO directamente antes de leer nada (`nexo/ingestion/docx.py`):
+
+- máximo 1 000 entradas, 200 MB descomprimidos y relación de compresión ≤ 100 en entradas
+  de más de 10 MB (bomba ZIP);
+- rechazo de entradas cifradas y de documentos con macros (`macroEnabled` o
+  `vbaProject.bin`);
+- XML con `forbid_dtd`, `forbid_entities` y `forbid_external` (XXE, *billion laughs*);
+- solo se leen `word/document.xml` y `word/styles.xml`; nunca medios ni objetos incrustados.
+
+Títulos detectados por nombre de estilo (`heading N`, `Title`, también con identificadores
+localizados como `Ttulo1`) o por `outlineLvl`; tablas como filas `celda | celda`. DOCX no
+tiene páginas fiables, así que los fragmentos no llevan número de página.

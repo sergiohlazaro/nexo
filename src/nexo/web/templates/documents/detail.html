@@ -1,26 +1,148 @@
 {% extends "base.html" %}
-{% from "components.html" import icon, page_header, status_badge %}
+{% from "components.html" import icon, page_header, status_badge, csrf %}
 {% block title %}{{ doc.title }}{% endblock %}
+{% set editable = current_ws.status == 'active' %}
+{% set viewing_old = version.id != effective.id %}
+{% set original_url = url_for('documents.original', ws_uuid=current_ws.uuid, document_id=doc.id, version=version.id) %}
+{% set f = form or {
+  'title': doc.title,
+  'category': doc.category.name if doc.category else '',
+  'tags': doc.tags | map(attribute='name') | join(', '),
+  'owner_department': doc.owner_department,
+  'confidentiality': doc.confidentiality,
+  'document_date': doc.document_date.isoformat() if doc.document_date else '',
+  'valid_until': doc.valid_until.isoformat() if doc.valid_until else '',
+} %}
 {% block content %}
-{% call page_header(doc.title, version.kind | kind_label) %}
-  <a class="btn" href="{{ url_for('documents.original', ws_uuid=current_ws.uuid, document_id=doc.id) }}"{% if version.kind == 'pdf' %} target="_blank" rel="noopener"{% endif %}>{{ icon('external') }}{{ 'Abrir original' if version.kind == 'pdf' else 'Descargar original' }}</a>
+{% call page_header(doc.title, (version.kind | kind_label) ~ (' · ' ~ version.version_label if version.version_label else '')) %}
+  <a class="btn" href="{{ original_url }}"{% if version.kind == 'pdf' %} target="_blank" rel="noopener"{% endif %}>{{ icon('external') }}{{ 'Abrir original' if version.kind == 'pdf' else 'Descargar original' }}</a>
   <a class="btn btn--ghost" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid) }}">Volver</a>
 {% endcall %}
 
+{% if viewing_old %}
+<div class="alert alert--warning">{{ icon('archive') }}<span>Estás viendo una <strong>versión sustituida</strong> ({{ version.created_at | fecha }}). No se usa en las búsquedas por defecto. <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=doc.id) }}">Ver la versión vigente</a>.</span></div>
+{% elif latest.id != effective.id and is_running(latest.status) %}
+<div class="alert alert--info">{{ icon('refresh') }}<span>Se está procesando una nueva versión. Hasta que termine, la versión mostrada sigue siendo la vigente.</span></div>
+{% elif latest.id != effective.id and latest.status == 'error' %}
+<div class="alert alert--error">{{ icon('alert') }}<span>La última versión subida no se ha podido procesar ({{ latest.status_detail }}). Sigue vigente la anterior.</span></div>
+{% endif %}
+{% if doc.is_expired %}
+<div class="alert alert--warning">{{ icon('clock') }}<span>Documento <strong>caducado</strong>: su vigencia terminó el {{ doc.valid_until.strftime('%d/%m/%Y') }}. Comprueba si hay una versión más reciente.</span></div>
+{% endif %}
+{% if error %}<div class="alert alert--error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+
 <div class="detail-grid">
-  <section class="card">
-    <h2 class="card__title">Metadatos</h2>
-    <dl class="meta">
-      <dt>Estado</dt><dd>{{ status_badge(version.status) }}</dd>
-      {% if version.status_detail %}<dt>Detalle</dt><dd>{{ version.status_detail }}</dd>{% endif %}
-      <dt>Fichero</dt><dd>{{ version.original_filename }}</dd>
-      <dt>Tamaño</dt><dd>{{ version.size_bytes | filesize }}</dd>
-      {% if version.page_count %}<dt>Páginas</dt><dd>{{ version.page_count }}</dd>{% endif %}
-      <dt>Fragmentos</dt><dd>{{ version.chunk_count }}</dd>
-      <dt>Incorporado</dt><dd>{{ version.created_at | fecha }}</dd>
-      <dt>SHA-256</dt><dd><code class="hash">{{ version.sha256 }}</code></dd>
-    </dl>
-  </section>
+  <div class="stack">
+    <section class="card">
+      <h2 class="card__title">Metadatos</h2>
+      <dl class="meta">
+        <dt>Estado</dt><dd>{{ status_badge(version.status) }}</dd>
+        {% if version.status_detail %}<dt>Detalle</dt><dd>{{ version.status_detail }}</dd>{% endif %}
+        <dt>Categoría</dt><dd>{{ doc.category.name if doc.category else '—' }}</dd>
+        <dt>Etiquetas</dt>
+        <dd>{% for tag in doc.tags %}<a class="chip" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid, etiqueta=tag.name) }}">{{ tag.name }}</a>{% else %}—{% endfor %}</dd>
+        <dt>Propietario</dt><dd>{{ doc.owner_department or '—' }}</dd>
+        <dt>Confidencialidad</dt><dd>{{ doc.confidentiality_label or '—' }}</dd>
+        <dt>Fecha del documento</dt><dd>{{ doc.document_date.strftime('%d/%m/%Y') if doc.document_date else '—' }}</dd>
+        <dt>Vigente hasta</dt><dd>{{ doc.valid_until.strftime('%d/%m/%Y') if doc.valid_until else '—' }}{% if doc.is_expired %} <span class="badge badge--warning">Caducado</span>{% endif %}</dd>
+        <dt>Fichero</dt><dd>{{ version.original_filename }}</dd>
+        <dt>Tamaño</dt><dd>{{ version.size_bytes | filesize }}</dd>
+        {% if version.page_count %}<dt>Páginas</dt><dd>{{ version.page_count }}</dd>{% endif %}
+        <dt>Fragmentos</dt><dd>{{ version.chunk_count }}</dd>
+        <dt>Incorporado</dt><dd>{{ version.created_at | fecha }}</dd>
+        <dt>SHA-256</dt><dd><code class="hash">{{ version.sha256 }}</code></dd>
+      </dl>
+      {% if editable %}
+      <details class="disclosure"{% if error %} open{% endif %}>
+        <summary>{{ icon('edit') }}Editar metadatos</summary>
+        <form method="post" class="form" action="{{ url_for('documents.metadata', ws_uuid=current_ws.uuid, document_id=doc.id) }}">
+          {{ csrf() }}
+          <div class="field">
+            <label for="title">Título</label>
+            <input id="title" name="title" value="{{ f.title }}" required maxlength="255">
+          </div>
+          <div class="field">
+            <label for="category">Categoría</label>
+            <input id="category" name="category" value="{{ f.category }}" maxlength="80" list="category-options" placeholder="p. ej. Políticas">
+            <datalist id="category-options">{% for c in categories %}<option value="{{ c.name }}">{% endfor %}</datalist>
+          </div>
+          <div class="field">
+            <label for="tags">Etiquetas</label>
+            <input id="tags" name="tags" value="{{ f.tags }}" maxlength="1000" placeholder="separadas por comas">
+          </div>
+          <div class="field">
+            <label for="owner_department">Propietario o departamento</label>
+            <input id="owner_department" name="owner_department" value="{{ f.owner_department }}" maxlength="120">
+          </div>
+          <div class="field">
+            <label for="confidentiality">Confidencialidad</label>
+            <select id="confidentiality" name="confidentiality">
+              <option value="">Sin clasificar</option>
+              {% for value, label in confidentiality.items() %}<option value="{{ value }}"{% if f.confidentiality == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="document_date">Fecha del documento</label>
+              <input id="document_date" name="document_date" type="date" value="{{ f.document_date }}">
+            </div>
+            <div class="field">
+              <label for="valid_until">Vigente hasta</label>
+              <input id="valid_until" name="valid_until" type="date" value="{{ f.valid_until }}">
+            </div>
+          </div>
+          <div class="form__actions"><button class="btn btn--primary" type="submit">{{ icon('check') }}Guardar</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2 class="card__title">Historial de versiones</h2>
+      <ol class="versions">
+        {% for v in doc.versions | reverse %}
+        <li class="versions__item{% if v.id == version.id %} is-current{% endif %}">
+          <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=doc.id, version=v.id) }}">
+            <span class="versions__name">{{ v.version_label or ('Versión ' ~ loop.revindex) }}</span>
+            <span class="table__sub">{{ v.original_filename }} · {{ v.created_at | fecha }}</span>
+          </a>
+          {% if v.id == effective.id %}<span class="badge badge--success">Vigente</span>
+          {% elif v.superseded_at %}<span class="badge badge--muted">Sustituida</span>
+          {% else %}{{ status_badge(v.status) }}{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% if editable %}
+      <details class="disclosure">
+        <summary>{{ icon('upload') }}Subir nueva versión</summary>
+        <form method="post" class="form" enctype="multipart/form-data" action="{{ url_for('documents.new_version', ws_uuid=current_ws.uuid, document_id=doc.id) }}">
+          {{ csrf() }}
+          <div class="field">
+            <label for="file">Fichero</label>
+            <input id="file" name="file" type="file" accept="{{ accept }}" required>
+          </div>
+          <div class="field">
+            <label for="version_label">Etiqueta de versión</label>
+            <input id="version_label" name="version_label" maxlength="40" placeholder="p. ej. v2, 2026-03">
+          </div>
+          <p class="hint">La versión actual sigue vigente hasta que la nueva termine de procesarse. Las versiones anteriores se conservan.</p>
+          <div class="form__actions"><button class="btn btn--primary" type="submit">{{ icon('upload') }}Subir versión</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+
+    {% if toc %}
+    <section class="card">
+      <h2 class="card__title">Apartados</h2>
+      <ol class="toc">
+        {% for label, chunk_id, page in toc %}
+        <li><a class="toc__link" href="#f{{ chunk_id }}">{{ label }}</a>{% if page and label != 'Página ' ~ page %}<span class="toc__page">p. {{ page }}</span>{% endif %}</li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+  </div>
 
   <section class="card">
     <h2 class="card__title">Contenido extraído</h2>
@@ -29,7 +151,7 @@
       {% for chunk in chunks %}
       <li class="chunk" id="f{{ chunk.id }}">
         <p class="chunk__loc">
-          {% if chunk.page %}<a href="{{ url_for('documents.original', ws_uuid=current_ws.uuid, document_id=doc.id) }}#page={{ chunk.page }}" target="_blank" rel="noopener">Página {{ chunk.page }}</a>{% endif %}
+          {% if chunk.page %}<a href="{{ original_url }}#page={{ chunk.page }}" target="_blank" rel="noopener">Página {{ chunk.page }}</a>{% endif %}
           {% if chunk.section_path %}<span>{{ chunk.section_path }}</span>{% endif %}
           <span class="muted">Fragmento {{ chunk.ordinal + 1 }}</span>
         </p>
@@ -38,7 +160,7 @@
       {% endfor %}
     </ol>
     {% elif is_running(version.status) %}
-    <p class="muted" hx-get="{{ request.path }}" hx-trigger="every 3s" hx-select=".content" hx-target=".content" hx-swap="outerHTML">El documento se está procesando…</p>
+    <p class="muted" hx-get="{{ request.full_path }}" hx-trigger="every 3s" hx-select=".content" hx-target=".content" hx-swap="outerHTML">El documento se está procesando…</p>
     {% else %}
     <p class="muted">No hay contenido extraído.</p>
     {% endif %}

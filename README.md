@@ -74,10 +74,10 @@ worker. Si LM Studio no está en marcha, NEXO funciona en modo documental.
 | `uv run pytest` | Pruebas (sin las que necesitan LM Studio) |
 | `uv run ruff check src tests` | Lint |
 
-### Limitaciones conocidas (Fase 1)
+### Limitaciones conocidas (Fase 2)
 
-- Formatos: PDF, Markdown y TXT en UTF-8. DOCX, versiones, categorías y etiquetas llegan en la
-  Fase 2.
+- Formatos: PDF, Word (.docx), Markdown y TXT en UTF-8. Sin XLSX, PPTX, CSV ni EML todavía.
+- No se detectan los cambios entre versiones (previsto en la Fase 6).
 - Los PDF escaneados no tienen texto (sin OCR): quedan como «Completado con advertencias».
 - La búsqueda es solo textual (FTS5, sin lematización); la semántica llega en la Fase 3.
 - La respuesta del original en PDF no lleva CSP, para no romper el visor del navegador.

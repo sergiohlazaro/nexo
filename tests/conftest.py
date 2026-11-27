@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import re
+import zipfile
 from pathlib import Path
 
 import pymupdf
@@ -107,6 +108,71 @@ def build_pdf(pages: list[str], toc: list[tuple[int, str, int]] | None = None) -
     data = doc.tobytes()
     doc.close()
     return data
+
+
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+DOCX_CT = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    '<Default Extension="xml" ContentType="application/xml"/>'
+    '<Override PartName="/word/document.xml" ContentType="{main}"/></Types>'
+)
+DOCX_MAIN_CT = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+
+
+def docx_paragraph(text: str, style: str | None = None) -> str:
+    ppr = f'<w:pPr><w:pStyle w:val="{style}"/></w:pPr>' if style else ""
+    return f'<w:p>{ppr}<w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>'
+
+
+def docx_table(rows: list[list[str]]) -> str:
+    body = "".join(
+        "<w:tr>" + "".join(f"<w:tc>{docx_paragraph(c)}</w:tc>" for c in row) + "</w:tr>"
+        for row in rows
+    )
+    return f"<w:tbl>{body}</w:tbl>"
+
+
+def build_docx(
+    body_xml: str,
+    *,
+    styles: dict[str, str] | None = None,
+    content_type: str = DOCX_MAIN_CT,
+    document_prefix: str = "",
+    extra: dict[str, bytes] | None = None,
+) -> bytes:
+    """Build a minimal synthetic DOCX. `styles` maps styleId -> style name."""
+    styles = {"Ttulo1": "heading 1", "Ttulo2": "heading 2"} if styles is None else styles
+    styles_xml = (
+        f'<w:styles xmlns:w="{W_NS}">'
+        + "".join(
+            f'<w:style w:type="paragraph" w:styleId="{sid}"><w:name w:val="{name}"/></w:style>'
+            for sid, name in styles.items()
+        )
+        + "</w:styles>"
+    )
+    document = (
+        f'{document_prefix}<w:document xmlns:w="{W_NS}"><w:body>{body_xml}</w:body></w:document>'
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", DOCX_CT.format(main=content_type))
+        zf.writestr("word/document.xml", document)
+        zf.writestr("word/styles.xml", styles_xml)
+        for name, data in (extra or {}).items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+@pytest.fixture
+def docx_bytes() -> bytes:
+    return build_docx(
+        docx_paragraph("Procedimiento sintético de bajas", "Ttulo1")
+        + docx_paragraph("Documento ficticio para pruebas.")
+        + docx_paragraph("Revocación de accesos", "Ttulo2")
+        + docx_paragraph("El responsable revoca los accesos el último día. Código BRUMALIA-5.")
+        + docx_table([["Sistema", "Responsable"], ["Correo", "Equipo de Sistemas"]])
+    )
 
 
 @pytest.fixture

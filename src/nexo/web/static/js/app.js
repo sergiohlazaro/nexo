@@ -71,10 +71,12 @@
     if (message && !window.confirm(message)) event.preventDefault();
   });
 
-  // Auto-submit selects marked with data-autosubmit (workspace selector).
+  // Auto-submit selects marked with data-autosubmit (workspace selector, filters).
+  // data-autosubmit="required" only submits when a value is chosen.
   document.addEventListener("change", function (event) {
-    if (event.target.matches("select[data-autosubmit]") && event.target.value) {
-      event.target.form.requestSubmit();
-    }
+    var el = event.target;
+    if (!el.matches("select[data-autosubmit]")) return;
+    if (el.getAttribute("data-autosubmit") === "required" && !el.value) return;
+    el.form.requestSubmit();
   });
 })();

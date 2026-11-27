@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from nexo.ingestion.chunking import chunk_units
@@ -50,3 +50,15 @@ def process_version(handle: WorkspaceHandle, session: Session, version_id: int) 
     version.status = STATUS_WARNINGS if extracted.warnings else STATUS_COMPLETED
     version.status_detail = " ".join(extracted.warnings)
     version.processed_at = utcnow()
+
+    # Only now that the new version is searchable do older ones stop being current.
+    # Historical versions and their chunks are kept (never deleted automatically).
+    session.execute(
+        update(DocumentVersion)
+        .where(
+            DocumentVersion.document_id == version.document_id,
+            DocumentVersion.id < version.id,
+            DocumentVersion.superseded_at.is_(None),
+        )
+        .values(superseded_at=version.processed_at)
+    )

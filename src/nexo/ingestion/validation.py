@@ -4,14 +4,22 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from nexo.ingestion.docx import DOCX_MIME, DocxRejectedError, validate_container
+
 # Extension -> declared kind. Only formats with an extractor are accepted.
 ALLOWED_EXTENSIONS = {
     ".pdf": "pdf",
     ".md": "markdown",
     ".markdown": "markdown",
     ".txt": "text",
+    ".docx": "docx",
 }
-MIME_TYPES = {"pdf": "application/pdf", "markdown": "text/markdown", "text": "text/plain"}
+MIME_TYPES = {
+    "pdf": "application/pdf",
+    "markdown": "text/markdown",
+    "text": "text/plain",
+    "docx": DOCX_MIME,
+}
 
 # Signatures of binary formats that must never be accepted as text.
 _BINARY_SIGNATURES = (
@@ -47,6 +55,17 @@ def detect_kind(filename: str, path: Path) -> tuple[str, str]:
         raise UploadRejectedError("El fichero está vacío.")
     with path.open("rb") as fh:
         head = fh.read(1024)
+
+    if declared == "docx":
+        if not head.startswith(b"PK\x03\x04"):
+            raise UploadRejectedError(
+                "El fichero tiene extensión .docx pero no es un documento Word."
+            )
+        try:
+            validate_container(path)
+        except DocxRejectedError as exc:
+            raise UploadRejectedError(str(exc)) from exc
+        return "docx", MIME_TYPES["docx"]
 
     if declared == "pdf":
         if b"%PDF-" not in head:

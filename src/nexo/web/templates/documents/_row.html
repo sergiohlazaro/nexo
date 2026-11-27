@@ -2,7 +2,17 @@
 <tr id="doc-{{ doc.id }}"{% if is_running(version.status) %} hx-get="{{ url_for('documents.row', ws_uuid=current_ws.uuid, document_id=doc.id) }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   <td>
     <a class="doc-link" href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=doc.id) }}">{{ icon('file') }}<span>{{ doc.title }}</span></a>
-    <span class="table__sub">{{ version.created_at | fecha }}</span>
+    <span class="table__sub">
+      {{ version.created_at | fecha }}
+      {% if doc.versions | length > 1 %} · {{ version.version_label or (doc.versions | length) ~ ' versiones' }}{% endif %}
+    </span>
+    {% if doc.category or doc.tags or doc.is_expired %}
+    <span class="chips">
+      {% if doc.is_expired %}<span class="badge badge--warning">{{ icon('clock') }}Caducado</span>{% endif %}
+      {% if doc.category %}<a class="chip chip--category" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid, categoria=doc.category.id) }}">{{ doc.category.name }}</a>{% endif %}
+      {% for tag in doc.tags %}<a class="chip" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid, etiqueta=tag.name) }}">{{ tag.name }}</a>{% endfor %}
+    </span>
+    {% endif %}
   </td>
   <td>{{ version.kind | kind_label }}</td>
   <td>{{ version.size_bytes | filesize }}</td>
@@ -16,7 +26,7 @@
       {% if version.status in ('error', 'completed_with_warnings') %}
       <form method="post" action="{{ url_for('documents.retry', ws_uuid=current_ws.uuid, document_id=doc.id) }}">{{ csrf() }}<button class="btn btn--small" type="submit">{{ icon('refresh') }}Reintentar</button></form>
       {% endif %}
-      <form method="post" action="{{ url_for('documents.delete', ws_uuid=current_ws.uuid, document_id=doc.id) }}" data-confirm="¿Eliminar «{{ doc.title }}»? Se borrarán el original, sus fragmentos y su índice.">{{ csrf() }}<button class="btn btn--small btn--ghost btn--danger" type="submit" aria-label="Eliminar {{ doc.title }}">{{ icon('trash') }}</button></form>
+      <form method="post" action="{{ url_for('documents.delete', ws_uuid=current_ws.uuid, document_id=doc.id) }}" data-confirm="¿Eliminar «{{ doc.title }}» y todas sus versiones? Se borrarán los originales, sus fragmentos y su índice.">{{ csrf() }}<button class="btn btn--small btn--ghost btn--danger" type="submit" aria-label="Eliminar {{ doc.title }}">{{ icon('trash') }}</button></form>
     {% endif %}
   </td>
 </tr>

@@ -3,14 +3,37 @@
 {% block title %}Buscar · {{ current_ws.name }}{% endblock %}
 {% block content %}
 {{ page_header('Buscar', 'Búsqueda textual en ' ~ current_ws.name) }}
-<form class="search-bar" method="get" role="search"
+<form class="search-form" method="get" role="search"
       hx-get="{{ url_for('search.index', ws_uuid=current_ws.uuid) }}"
-      hx-trigger="input changed delay:350ms from:#q, submit"
+      hx-trigger="input changed delay:350ms from:#q, change, submit"
       hx-target="#results" hx-push-url="true">
-  <label class="visually-hidden" for="q">Términos de búsqueda</label>
-  <span class="search-bar__icon">{{ icon('search') }}</span>
-  <input id="q" name="q" type="search" value="{{ query }}" placeholder="Nombre, sigla, aplicación, código de política…" autofocus autocomplete="off">
-  <button class="btn btn--primary" type="submit">Buscar</button>
+  <div class="search-bar">
+    <label class="visually-hidden" for="q">Términos de búsqueda</label>
+    <span class="search-bar__icon">{{ icon('search') }}</span>
+    <input id="q" name="q" type="search" value="{{ query }}" placeholder="Nombre, sigla, aplicación, código de política…" autofocus autocomplete="off">
+    <button class="btn btn--primary" type="submit">Buscar</button>
+  </div>
+  <div class="filters">
+    {% if categories %}
+    <div class="field field--inline">
+      <label for="categoria">Categoría</label>
+      <select id="categoria" name="categoria">
+        <option value="">Todas</option>
+        {% for c in categories %}<option value="{{ c.id }}"{% if selected_category == c.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    {% if tags %}
+    <div class="field field--inline">
+      <label for="etiqueta">Etiqueta</label>
+      <select id="etiqueta" name="etiqueta">
+        <option value="">Todas</option>
+        {% for t in tags %}<option value="{{ t.name }}"{% if selected_tag == t.name %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <label class="check"><input type="checkbox" name="anteriores" value="1"{% if include_superseded %} checked{% endif %}> Incluir versiones sustituidas</label>
+  </div>
 </form>
 <p class="hint">Se ignoran tildes y mayúsculas. Todos los términos deben aparecer en el fragmento.</p>
 <div id="results">{% include "search/_results.html" %}</div>

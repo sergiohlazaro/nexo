@@ -13,10 +13,31 @@
   {{ csrf() }}
   <span class="dropzone__icon">{{ icon('upload') }}</span>
   <p class="dropzone__title">Arrastra aquí tus documentos o <label class="link" for="files">selecciónalos</label></p>
-  <p class="hint">PDF, Markdown o texto (UTF-8). Hasta {{ max_upload_mb }} MB por subida. Se procesan en segundo plano.</p>
+  <p class="hint">PDF, Word (.docx), Markdown o texto (UTF-8). Hasta {{ max_upload_mb }} MB por subida. Se procesan en segundo plano.</p>
   <input class="visually-hidden" id="files" name="files" type="file" multiple
-         accept=".pdf,.md,.markdown,.txt" x-ref="input" x-on:change="submit">
+         accept="{{ accept }}" x-ref="input" x-on:change="submit">
   <noscript><button class="btn btn--primary" type="submit">Subir</button></noscript>
+</form>
+{% endif %}
+
+{% if categories or tags %}
+<form class="filters" method="get" role="search" aria-label="Filtrar documentos">
+  <div class="field field--inline">
+    <label for="categoria">Categoría</label>
+    <select id="categoria" name="categoria" data-autosubmit>
+      <option value="">Todas</option>
+      {% for c in categories %}<option value="{{ c.id }}"{% if selected_category == c.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field field--inline">
+    <label for="etiqueta">Etiqueta</label>
+    <select id="etiqueta" name="etiqueta" data-autosubmit>
+      <option value="">Todas</option>
+      {% for t in tags %}<option value="{{ t.name }}"{% if selected_tag == t.name %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <noscript><button class="btn btn--small" type="submit">Filtrar</button></noscript>
+  {% if selected_category or selected_tag %}<a class="btn btn--small btn--ghost" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid) }}">Quitar filtros</a>{% endif %}
 </form>
 {% endif %}
 
@@ -41,7 +62,7 @@
 {% else %}
 <section class="card empty">
   {{ icon('file', 'empty__icon') }}
-  <p>No hay documentos en este espacio.</p>
+  <p>{{ 'Ningún documento coincide con el filtro.' if selected_category or selected_tag else 'No hay documentos en este espacio.' }}</p>
 </section>
 {% endif %}
 {% endblock %}

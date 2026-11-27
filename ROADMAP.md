@@ -1,15 +1,15 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 1 — implementada y revisada en el navegador el 27-11-2026** (ver §4.1).
-Siguiente paso: resto de la Fase 2 (DOCX, versiones, categorías, etiquetas, visor).
+**Fase actual: 2 — implementada y revisada en el navegador el 27-11-2026** (ver §4.1).
+Siguiente paso: Fase 3 (adaptador de IA, embeddings, búsqueda híbrida y respuestas con citas).
 
 ## 1. Fases
 
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Entorno, arquitectura, modelo de datos, flujos, amenazas, ADR, roadmap | ✅ Cerrada (27-11-2026) |
-| 1 | Base de la aplicación: Flask, bases global y por espacio, migraciones, usuario, espacios, layout, dashboard, errores, temas | 🟡 Implementada — revisión manual pendiente |
-| 2 | Repositorio documental: carga, validación, worker, extracción, fragmentación, FTS5, visor, duplicados, versiones, eliminación | 🟡 Vertical hecha (TXT/MD/PDF, worker, FTS5, búsqueda, eliminación); falta DOCX, versiones, categorías/etiquetas y visor |
+| 1 | Base de la aplicación: Flask, bases global y por espacio, migraciones, usuario, espacios, layout, dashboard, errores, temas | ✅ Hecha (27-11-2026) |
+| 2 | Repositorio documental: carga, validación, worker, extracción, fragmentación, FTS5, visor, duplicados, versiones, eliminación | ✅ Hecha (27-11-2026). Fuera de alcance: cambios entre versiones (Fase 6) |
 | 3 | IA: adaptador, embeddings, `sqlite-vec`, búsqueda híbrida, RAG con citas validadas, historial, evaluación | ⏳ Pendiente |
 | 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ⏳ Pendiente |
 | 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ⏳ Pendiente |
@@ -135,10 +135,10 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 
 | Fase 2 (vertical) | Estado |
 |---|---|
-| 2.2, 2.3, 2.5–2.16, 2.18, 2.19 | ✅ Cubiertos por pruebas automáticas (formatos TXT/MD/PDF) |
-| 2.1 | 🟡 TXT/MD/PDF, selección múltiple y arrastrar y soltar (probado a mano en Edge el 27-11-2026); DOCX pendiente |
-| 2.20 | ✅ Comprobado a mano (el log de la prueba real no contiene texto de los documentos); falta prueba automática |
-| 2.4, 2.17, 2.21 | ⏳ Pendientes (DOCX, versiones, medición de rendimiento) |
+| 2.2–2.19 | ✅ Cubiertos por pruebas automáticas (TXT, MD, PDF y DOCX; bomba ZIP, macros y XXE en 2.4; versiones en 2.17) |
+| 2.1 | ✅ Todos los formatos con pruebas automáticas; arrastrar y soltar, DOCX y nueva versión comprobados a mano en Edge |
+| 2.20 | ✅ Prueba automática `tests/security/test_logging.py` (sin texto, nombres de fichero ni rutas) |
+| 2.21 | ✅ Medido: 1 000 fragmentos, mediana 5,6 ms y peor caso 7,3 ms (`uv run pytest -m perf -s`) |
 
 ## 5. Incidencias abiertas
 

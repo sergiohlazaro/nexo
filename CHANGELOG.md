@@ -5,6 +5,28 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Fase 2 — 27-11-2026 — Repositorio documental completo
+
+#### Añadido
+
+- DOCX con `zipfile` + `defusedxml` (sin python-docx): límites contra bombas ZIP, rechazo de
+  documentos cifrados o con macros, XML sin DTD ni entidades; títulos y tablas extraídos.
+- Versiones: subir una nueva versión desde la ficha, con etiqueta; la anterior sigue vigente
+  hasta que la nueva se procesa y después queda «sustituida» (se conserva, se puede consultar
+  y se excluye de la búsqueda salvo que se pida).
+- Metadatos: título, categoría, etiquetas, propietario o departamento, confidencialidad,
+  fecha del documento y vigencia (aviso «Caducado»).
+- Filtros por categoría y etiqueta en documentos y búsqueda; opción de incluir versiones
+  sustituidas.
+- Visor: índice de apartados, historial de versiones y acceso al original de cada versión.
+- Migración `w0002` sin reconstruir tablas (evita borrados en cascada), con prueba de subida
+  desde `w0001` con datos.
+- Pruebas: logs sin contenido (2.20) y rendimiento de búsqueda (2.21, `-m perf`).
+
+#### Dependencias
+
+defusedxml 0.7.1 (PSF).
+
 ### Búsqueda y extracción — 27-11-2026
 
 - La búsqueda resalta también las coincidencias en el título del apartado (FTS5
