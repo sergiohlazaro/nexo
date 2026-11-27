@@ -130,7 +130,7 @@ nexo/                          # raíz del repositorio
 │   ├── ai/                    # provider.py (interfaces), openai_compat.py, health.py
 │   ├── jobs/                  # queue.py, worker.py, handlers.py
 │   └── supervisor.py
-├── migrations/
+├── src/nexo/migrations/       # dentro del paquete para que se instalen con él (Fase 1)
 │   ├── global/                # entorno Alembic de la base global
 │   └── workspace/             # entorno Alembic de la plantilla de espacio
 ├── tests/

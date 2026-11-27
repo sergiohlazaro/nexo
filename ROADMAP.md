@@ -1,16 +1,16 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 1 — Base de la aplicación (pendiente de iniciar). Fase 0 cerrada el 27-11-2026.**
-Siguiente paso: completar las acciones de §3 y abrir una sesión nueva con
-`docs/prompts/FASE_1.md`.
+**Fase actual: 1 — implementada el 27-11-2026, pendiente de tu revisión manual** (criterios
+1.16 y la parte visual de 1.17, ver §4.1). Siguiente paso: revisión en el navegador y resto
+de la Fase 2 (DOCX, versiones, categorías, etiquetas, visor).
 
 ## 1. Fases
 
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Entorno, arquitectura, modelo de datos, flujos, amenazas, ADR, roadmap | ✅ Cerrada (27-11-2026) |
-| 1 | Base de la aplicación: Flask, bases global y por espacio, migraciones, usuario, espacios, layout, dashboard, errores, temas | ⏳ Pendiente |
-| 2 | Repositorio documental: carga, validación, worker, extracción, fragmentación, FTS5, visor, duplicados, versiones, eliminación | ⏳ Pendiente (el prompt de la Fase 1 adelanta una vertical: TXT/MD/PDF + FTS5) |
+| 1 | Base de la aplicación: Flask, bases global y por espacio, migraciones, usuario, espacios, layout, dashboard, errores, temas | 🟡 Implementada — revisión manual pendiente |
+| 2 | Repositorio documental: carga, validación, worker, extracción, fragmentación, FTS5, visor, duplicados, versiones, eliminación | 🟡 Vertical hecha (TXT/MD/PDF, worker, FTS5, búsqueda, eliminación); falta DOCX, versiones, categorías/etiquetas y visor |
 | 3 | IA: adaptador, embeddings, `sqlite-vec`, búsqueda híbrida, RAG con citas validadas, historial, evaluación | ⏳ Pendiente |
 | 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ⏳ Pendiente |
 | 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ⏳ Pendiente |
@@ -123,6 +123,24 @@ automática marcada `llm` (requiere LM Studio), **[M]** paso manual. Todo con
 | 3.16 | Latencia de una respuesta típica medida y anotada (sin compromisos previos) | [L] |
 | 3.17 | El razonamiento del modelo (`<think>`, `reasoning_content`) nunca se muestra ni se guarda | [A] |
 
+### 4.1. Estado de los criterios (27-11-2026)
+
+Ejecución: `uv run pytest` → **82 pruebas en verde** (incluida la e2e de `nexo serve`), Ruff
+sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéticos.
+
+| Fase 1 | Estado |
+|---|---|
+| 1.1–1.15, 1.18–1.20 | ✅ Cubiertos por pruebas automáticas (1.1 y 1.2 también comprobados a mano: `ss` muestra solo `127.0.0.1`) |
+| 1.16 Modo claro/oscuro | ⏳ Implementado; **pendiente de comprobar en el navegador** |
+| 1.17 Sin recursos externos | ✅ Automático en plantillas y CSS; ⏳ falta mirar la pestaña Red del navegador |
+
+| Fase 2 (vertical) | Estado |
+|---|---|
+| 2.2, 2.3, 2.5–2.16, 2.18, 2.19 | ✅ Cubiertos por pruebas automáticas (formatos TXT/MD/PDF) |
+| 2.1 | 🟡 TXT/MD/PDF y selección múltiple probados; DOCX pendiente; arrastrar y soltar pendiente de prueba manual |
+| 2.20 | ✅ Comprobado a mano (el log de la prueba real no contiene texto de los documentos); falta prueba automática |
+| 2.4, 2.17, 2.21 | ⏳ Pendientes (DOCX, versiones, medición de rendimiento) |
+
 ## 5. Incidencias abiertas
 
 - Fase 0: la llamada de prueba a `/v1/embeddings` provocó la carga JIT del modelo de
@@ -130,3 +148,8 @@ automática marcada `llm` (requiere LM Studio), **[M]** paso manual. Todo con
 - Fase 0: el sandbox de Claude Code no estaba activo en la sesión (falta `socat`, sesión abierta
   en el directorio padre).
 - Fase 0: el chat local va a ≈ 1,3 tokens/s con la configuración actual.
+- Fase 1: no se pudo revisar la interfaz en el navegador (extensión de Chrome no conectada).
+- Fase 1: `.claude/settings.json` sigue sin `uv run pytest` / `uv run ruff` en `allow`
+  (cambio de permisos bloqueado para el asistente; hazlo tú).
+- Fase 1: durante la prueba real LM Studio dejó de responder en `localhost:1234`; NEXO lo
+  mostró correctamente como «IA no disponible».

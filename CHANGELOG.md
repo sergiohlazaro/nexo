@@ -5,6 +5,35 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Fase 1 — 27-11-2026 — Base de la aplicación y primera vertical documental
+
+#### Añadido
+
+- Proyecto uv (`pyproject.toml`, `uv.lock`, Python 3.13) con paquete `src/nexo` y comando
+  `nexo` (`serve`, `web`, `worker`, `db upgrade`, `user create`).
+- Configuración validada desde `.env`: solo loopback, LLM remoto bloqueado, clave obligatoria.
+- Base global y base por espacio con dos entornos Alembic; migración de todos los espacios
+  con copia previa; un espacio desactualizado no se abre.
+- Usuario local con Argon2id, bloqueo tras 5 intentos, auditoría, CSRF, validación de `Host`,
+  CSP estricta y cabeceras de seguridad.
+- Espacios: crear, editar, área, archivar/desarchivar, eliminar con confirmación por nombre.
+- Interfaz: navegación lateral, selector de espacio, dashboard con datos reales, páginas de
+  error en español, modo claro/oscuro, CSS propio con tokens, htmx 2.0.11 y Alpine CSP 3.17.5
+  servidos localmente.
+- Documentos: subida de PDF, Markdown y TXT (selector y arrastrar y soltar), validación por
+  magic bytes, límite de tamaño, almacenamiento por SHA-256, duplicados, cola persistente con
+  reintentos y recuperación de trabajos huérfanos, extracción con página (PDF) y apartados
+  (Markdown y marcadores del PDF), fragmentación, índice FTS5, búsqueda con resaltado y enlace
+  a la página, eliminación con limpieza de fragmentos e índice.
+- Estado del servidor de IA (`GET /v1/models`) en la interfaz.
+- 82 pruebas: unitarias, integración, seguridad y e2e de `nexo serve`.
+
+#### Dependencias
+
+flask 3.1.3, waitress 3.0.2, sqlalchemy 2.1.9, alembic 1.20.1, python-dotenv 1.2.4,
+argon2-cffi 25.1.0, flask-wtf 1.3.0, httpx 0.29.0, pymupdf 2.2 (AGPL-3.0), markdown-it-py 4.3.0;
+desarrollo: pytest 9.2.0, ruff 0.17.6.
+
 ### Fase 0 — 27-11-2026 — Análisis, entorno y arquitectura
 
 #### Añadido

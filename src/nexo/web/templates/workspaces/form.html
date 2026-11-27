@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% set editing = workspace is not none %}
+{% block title %}{{ 'Editar espacio' if editing else 'Nuevo espacio' }}{% endblock %}
+{% block content %}
+{{ page_header('Editar espacio' if editing else 'Nuevo espacio de trabajo', 'Un espacio por cliente, empresa, departamento o contexto.') }}
+<section class="card card--form">
+  {% if error %}<div class="alert alert--error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+  <form method="post" class="form">
+    {{ csrf() }}
+    <div class="field">
+      <label for="name">Nombre <span class="req" aria-hidden="true">*</span></label>
+      <input id="name" name="name" value="{{ form.name }}" required maxlength="120" autofocus placeholder="p. ej. Cliente A">
+    </div>
+    <div class="field">
+      <label for="area">Área</label>
+      <input id="area" name="area" value="{{ form.area }}" maxlength="80" placeholder="p. ej. Clientes, Personal">
+      <p class="hint">Agrupa espacios relacionados. Opcional.</p>
+    </div>
+    <div class="field">
+      <label for="description">Descripción</label>
+      <textarea id="description" name="description" rows="3" maxlength="2000">{{ form.description }}</textarea>
+    </div>
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">{{ icon('check') }}{{ 'Guardar cambios' if editing else 'Crear espacio' }}</button>
+      <a class="btn btn--ghost" href="{{ url_for('workspaces.dashboard', ws_uuid=workspace.uuid) if editing else url_for('workspaces.index') }}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

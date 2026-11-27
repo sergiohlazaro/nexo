@@ -1,0 +1,80 @@
+// NEXO front-end behaviour. No inline scripts or eval: compatible with a strict CSP.
+// Alpine components are registered here (Alpine CSP build) before Alpine starts.
+(function () {
+  "use strict";
+
+  document.addEventListener("alpine:init", function () {
+    // Application shell: mobile sidebar.
+    window.Alpine.data("shell", function () {
+      return {
+        open: false,
+        get shellClass() {
+          return { "is-open": this.open };
+        },
+        toggle() {
+          this.open = !this.open;
+        },
+        close() {
+          this.open = false;
+        },
+      };
+    });
+
+    // Upload area: drag & drop or file picker, submits the form.
+    window.Alpine.data("dropzone", function () {
+      return {
+        over: false,
+        get zoneClass() {
+          return { "dropzone--over": this.over };
+        },
+        enter() {
+          this.over = true;
+        },
+        leave() {
+          this.over = false;
+        },
+        drop(event) {
+          this.over = false;
+          var files = event.dataTransfer && event.dataTransfer.files;
+          if (!files || !files.length) return;
+          this.$refs.input.files = files;
+          this.submit();
+        },
+        submit() {
+          if (this.$refs.input.files.length) this.$root.requestSubmit();
+        },
+      };
+    });
+  });
+
+  function effectiveTheme() {
+    var current = document.documentElement.getAttribute("data-theme");
+    if (current === "light" || current === "dark") return current;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  document.addEventListener("click", function (event) {
+    var toggle = event.target.closest("[data-theme-toggle]");
+    if (!toggle) return;
+    var next = effectiveTheme() === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try {
+      window.localStorage.setItem("nexo-theme", next);
+    } catch (e) {
+      /* not persisted */
+    }
+  });
+
+  // Confirmation for destructive forms: <form data-confirm="¿Seguro?">.
+  document.addEventListener("submit", function (event) {
+    var message = event.target.getAttribute("data-confirm");
+    if (message && !window.confirm(message)) event.preventDefault();
+  });
+
+  // Auto-submit selects marked with data-autosubmit (workspace selector).
+  document.addEventListener("change", function (event) {
+    if (event.target.matches("select[data-autosubmit]") && event.target.value) {
+      event.target.form.requestSubmit();
+    }
+  });
+})();

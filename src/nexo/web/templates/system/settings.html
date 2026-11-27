@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header %}
+{% block title %}Configuración{% endblock %}
+{% block content %}
+{{ page_header('Configuración', 'Estado de los componentes locales. Los valores se cambian en el fichero .env.') }}
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card__title">Servicio de IA</h2>
+    <dl class="meta">
+      <dt>Estado</dt>
+      <dd>{% if ai.available %}<span class="badge badge--success">{{ icon('check') }}Disponible</span>{% else %}<span class="badge badge--warning">{{ icon('alert') }}No disponible</span>{% endif %}</dd>
+      <dt>Servidor</dt><dd><code>{{ settings.llm_base_url }}</code></dd>
+      <dt>Modelo de chat</dt><dd>{{ settings.llm_chat_model or 'Sin configurar' }}</dd>
+      <dt>Modelo de embeddings</dt><dd>{{ settings.llm_embedding_model or 'Sin configurar' }}</dd>
+      {% if ai.models %}<dt>Modelos ofrecidos</dt><dd>{{ ai.models | join(', ') }}</dd>{% endif %}
+    </dl>
+    {% if not ai.available %}<p class="hint">{{ ai.message }}</p>{% endif %}
+    <p class="hint">La generación de respuestas se incorporará en la Fase 3. NEXO solo admite servidores en este equipo salvo configuración explícita.</p>
+  </section>
+  <section class="card">
+    <h2 class="card__title">Aplicación</h2>
+    <dl class="meta">
+      <dt>Versión</dt><dd>{{ version }}</dd>
+      <dt>Escucha en</dt><dd><code>{{ settings.host }}:{{ settings.port }}</code></dd>
+      <dt>Procesador en segundo plano</dt>
+      <dd>{% if worker_ok %}<span class="badge badge--success">{{ icon('check') }}Activo</span>{% else %}<span class="badge badge--warning">{{ icon('alert') }}Detenido</span>{% endif %}</dd>
+      <dt>Límite de subida</dt><dd>{{ settings.max_upload_mb }} MB</dd>
+    </dl>
+    {% if not worker_ok %}<p class="hint">Sin el procesador los documentos quedan en «Pendiente». Arranca NEXO con <code>uv run nexo serve</code>.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

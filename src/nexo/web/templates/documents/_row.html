@@ -1,0 +1,22 @@
+{% from "components.html" import icon, status_badge, csrf %}
+<tr id="doc-{{ doc.id }}"{% if is_running(version.status) %} hx-get="{{ url_for('documents.row', ws_uuid=current_ws.uuid, document_id=doc.id) }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <td>
+    <a class="doc-link" href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=doc.id) }}">{{ icon('file') }}<span>{{ doc.title }}</span></a>
+    <span class="table__sub">{{ version.created_at.strftime('%d/%m/%Y %H:%M') }}</span>
+  </td>
+  <td>{{ version.kind | kind_label }}</td>
+  <td>{{ version.size_bytes | filesize }}</td>
+  <td>{{ version.chunk_count if version.status in ('completed', 'completed_with_warnings') else '—' }}</td>
+  <td>
+    {{ status_badge(version.status, version.status_detail) }}
+    {% if version.status_detail %}<span class="table__sub">{{ version.status_detail }}</span>{% endif %}
+  </td>
+  <td class="table__actions">
+    {% if current_ws.status == 'active' %}
+      {% if version.status in ('error', 'completed_with_warnings') %}
+      <form method="post" action="{{ url_for('documents.retry', ws_uuid=current_ws.uuid, document_id=doc.id) }}">{{ csrf() }}<button class="btn btn--small" type="submit">{{ icon('refresh') }}Reintentar</button></form>
+      {% endif %}
+      <form method="post" action="{{ url_for('documents.delete', ws_uuid=current_ws.uuid, document_id=doc.id) }}" data-confirm="¿Eliminar «{{ doc.title }}»? Se borrarán el original, sus fragmentos y su índice.">{{ csrf() }}<button class="btn btn--small btn--ghost btn--danger" type="submit" aria-label="Eliminar {{ doc.title }}">{{ icon('trash') }}</button></form>
+    {% endif %}
+  </td>
+</tr>

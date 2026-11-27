@@ -1,0 +1,32 @@
+{% from "components.html" import icon %}
+{% if query %}
+  {% if hits %}
+  <p class="results__count">{{ hits | length }} resultado{{ 's' if hits | length != 1 }}{% if hits | length == 20 %} (se muestran los 20 más relevantes){% endif %}</p>
+  <ol class="results">
+    {% for hit in hits %}
+    {% set detail_url = url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=hit.document_id) %}
+    <li class="result card">
+      <div class="result__head">
+        <a class="result__title" href="{{ detail_url }}#f{{ hit.chunk_id }}">{{ icon('file') }}{{ hit.title }}</a>
+        <span class="result__loc">
+          {% if hit.page %}<span class="badge badge--muted">Página {{ hit.page }}</span>{% endif %}
+          {% if hit.section_path %}<span class="badge badge--muted">{{ hit.section_path }}</span>{% endif %}
+        </span>
+      </div>
+      <p class="result__snippet">{{ hit.snippet }}</p>
+      <div class="result__actions">
+        {% if hit.kind == 'pdf' and hit.page %}
+        <a class="btn btn--small" href="{{ url_for('documents.original', ws_uuid=current_ws.uuid, document_id=hit.document_id) }}#page={{ hit.page }}" target="_blank" rel="noopener">{{ icon('external') }}Abrir en la página {{ hit.page }}</a>
+        {% endif %}
+        <a class="btn btn--small btn--ghost" href="{{ detail_url }}#f{{ hit.chunk_id }}">Ver fragmento</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <section class="card empty">
+    {{ icon('search', 'empty__icon') }}
+    <p>Sin resultados para «{{ query }}» en este espacio.</p>
+  </section>
+  {% endif %}
+{% endif %}

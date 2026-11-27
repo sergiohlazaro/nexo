@@ -6,7 +6,8 @@ conocimiento navegable (personas, equipos, responsabilidades, procesos y procedi
 responde preguntas en español **siempre con citas verificables**. Indica qué está documentado,
 qué falta y qué puede haber quedado desactualizado.
 
-> Estado: **Fase 0 cerrada** (arquitectura aprobada). Todavía no hay código de la aplicación. Ver
+> Estado: **Fase 1** implementada (aplicación base, espacios, subida de TXT/Markdown/PDF,
+> procesamiento en segundo plano y búsqueda textual). Sin IA generativa todavía. Ver
 > [`ROADMAP.md`](ROADMAP.md).
 
 ## Características previstas
@@ -39,7 +40,47 @@ local compatible con la API de OpenAI (por defecto LM Studio en Windows). Detall
 | Disco | Cifrado con BitLocker recomendado |
 | Desarrollo con Claude Code | `bubblewrap` y `socat` para el sandbox |
 
-La instalación paso a paso se documentará en la Fase 1.
+## Instalación y arranque
+
+Desde la raíz del repositorio, en WSL2:
+
+```bash
+# 1. Entorno virtual y dependencias fijadas en uv.lock
+uv sync
+
+# 2. Configuración: copia el ejemplo y genera una clave
+cp .env.example .env
+python3 -c "import secrets; print(secrets.token_hex(32))"   # pégala en NEXO_SECRET_KEY
+#    Para desarrollo deja NEXO_DATA_DIR=./var/dev (solo datos sintéticos).
+#    Para uso real: NEXO_DATA_DIR=~/.local/share/nexo
+
+# 3. Bases de datos y usuario local
+uv run nexo db upgrade
+uv run nexo user create
+
+# 4. Web + procesador en segundo plano con un solo comando
+uv run nexo serve
+```
+
+Abre `http://127.0.0.1:5000` en el navegador de Windows. `Ctrl+C` detiene la web y el
+worker. Si LM Studio no está en marcha, NEXO funciona en modo documental.
+
+| Comando | Para qué |
+|---|---|
+| `uv run nexo serve` | Web + worker (uso normal) |
+| `uv run nexo web` / `uv run nexo worker` | Cada proceso por separado (depuración) |
+| `uv run nexo db upgrade` | Crea o migra la base global y todos los espacios (con copia previa) |
+| `uv run nexo user create` | Crea un usuario local (contraseña de 12 caracteres o más) |
+| `uv run pytest` | Pruebas (sin las que necesitan LM Studio) |
+| `uv run ruff check src tests` | Lint |
+
+### Limitaciones conocidas (Fase 1)
+
+- Formatos: PDF, Markdown y TXT en UTF-8. DOCX, versiones, categorías y etiquetas llegan en la
+  Fase 2.
+- Los PDF escaneados no tienen texto (sin OCR): quedan como «Completado con advertencias».
+- La búsqueda es solo textual (FTS5, sin lematización); la semántica llega en la Fase 3.
+- La respuesta del original en PDF no lleva CSP, para no romper el visor del navegador.
 
 ## Datos
 

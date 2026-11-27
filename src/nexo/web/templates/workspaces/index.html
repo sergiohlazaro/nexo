@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% block title %}Espacios de trabajo{% endblock %}
+{% macro ws_card(ws) %}
+<article class="ws-card{% if ws.status == 'archived' %} ws-card--archived{% endif %}">
+  <div class="ws-card__head">
+    <span class="ws-card__icon">{{ icon('archive' if ws.status == 'archived' else 'folder') }}</span>
+    <div>
+      <h3 class="ws-card__name"><a href="{{ url_for('workspaces.dashboard', ws_uuid=ws.uuid) }}">{{ ws.name }}</a></h3>
+      {% if ws.area %}<span class="badge badge--muted">{{ ws.area.name }}</span>{% endif %}
+    </div>
+  </div>
+  {% if ws.description %}<p class="ws-card__desc">{{ ws.description }}</p>{% endif %}
+  <p class="ws-card__meta">Creado el {{ ws.created_at.strftime('%d/%m/%Y') }}</p>
+  <div class="ws-card__actions">
+    <a class="btn btn--small" href="{{ url_for('workspaces.edit', ws_uuid=ws.uuid) }}">{{ icon('edit') }}Editar</a>
+    {% if ws.status == 'active' %}
+    <form method="post" action="{{ url_for('workspaces.archive', ws_uuid=ws.uuid) }}">{{ csrf() }}<button class="btn btn--small btn--ghost" type="submit">{{ icon('archive') }}Archivar</button></form>
+    {% else %}
+    <form method="post" action="{{ url_for('workspaces.unarchive', ws_uuid=ws.uuid) }}">{{ csrf() }}<button class="btn btn--small btn--ghost" type="submit">{{ icon('refresh') }}Desarchivar</button></form>
+    {% endif %}
+    <a class="btn btn--small btn--ghost btn--danger" href="{{ url_for('workspaces.delete', ws_uuid=ws.uuid) }}">{{ icon('trash') }}Eliminar</a>
+  </div>
+</article>
+{% endmacro %}
+{% block content %}
+{% call page_header('Espacios de trabajo', 'Cada espacio guarda sus datos en una base separada: ninguna consulta cruza espacios.') %}
+  <a class="btn btn--primary" href="{{ url_for('workspaces.create') }}">{{ icon('plus') }}Nuevo espacio</a>
+{% endcall %}
+
+{% if active %}
+<div class="ws-grid">{% for ws in active %}{{ ws_card(ws) }}{% endfor %}</div>
+{% else %}
+<section class="card empty">
+  {{ icon('folder', 'empty__icon') }}
+  <p>Aún no tienes espacios activos. Crea uno por cliente o contexto de trabajo.</p>
+  <a class="btn btn--primary" href="{{ url_for('workspaces.create') }}">{{ icon('plus') }}Crear espacio</a>
+</section>
+{% endif %}
+
+{% if archived %}
+<h2 class="section-title">Archivados</h2>
+<div class="ws-grid">{% for ws in archived %}{{ ws_card(ws) }}{% endfor %}</div>
+{% endif %}
+{% endblock %}

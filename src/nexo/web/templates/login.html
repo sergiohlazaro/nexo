@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, csrf %}
+{% block title %}Iniciar sesión{% endblock %}
+{% block bare %}
+<section class="card card--narrow">
+  <h1 class="card__title">Iniciar sesión</h1>
+  <p class="muted">Asistente local de conocimiento. Tus documentos no salen de este equipo.</p>
+  {% if error %}<div class="alert alert--error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+  <form method="post" class="form">
+    {{ csrf() }}
+    <div class="field">
+      <label for="username">Usuario</label>
+      <input id="username" name="username" autocomplete="username" required autofocus maxlength="64">
+    </div>
+    <div class="field">
+      <label for="password">Contraseña</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn btn--primary btn--block" type="submit">Entrar</button>
+  </form>
+  <p class="hint">¿Primera vez? Crea el usuario con <code>uv run nexo user create</code>.</p>
+</section>
+{% endblock %}

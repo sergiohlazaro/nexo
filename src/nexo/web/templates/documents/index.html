@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% block title %}Documentos · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{{ page_header('Documentos', current_ws.name) }}
+
+{% if current_ws.status == 'active' %}
+<form class="dropzone" method="post" enctype="multipart/form-data"
+      action="{{ url_for('documents.upload', ws_uuid=current_ws.uuid) }}"
+      x-data="dropzone" x-bind:class="zoneClass"
+      x-on:dragover.prevent="enter" x-on:dragenter.prevent="enter"
+      x-on:dragleave="leave" x-on:drop.prevent="drop">
+  {{ csrf() }}
+  <span class="dropzone__icon">{{ icon('upload') }}</span>
+  <p class="dropzone__title">Arrastra aquí tus documentos o <label class="link" for="files">selecciónalos</label></p>
+  <p class="hint">PDF, Markdown o texto (UTF-8). Hasta {{ max_upload_mb }} MB por subida. Se procesan en segundo plano.</p>
+  <input class="visually-hidden" id="files" name="files" type="file" multiple
+         accept=".pdf,.md,.markdown,.txt" x-ref="input" x-on:change="submit">
+  <noscript><button class="btn btn--primary" type="submit">Subir</button></noscript>
+</form>
+{% endif %}
+
+{% if documents %}
+<div class="table-wrap card">
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Documento</th>
+        <th scope="col">Tipo</th>
+        <th scope="col">Tamaño</th>
+        <th scope="col">Fragmentos</th>
+        <th scope="col">Estado</th>
+        <th scope="col"><span class="visually-hidden">Acciones</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for doc in documents %}{% with version = doc.current_version %}{% include "documents/_row.html" %}{% endwith %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="card empty">
+  {{ icon('file', 'empty__icon') }}
+  <p>No hay documentos en este espacio.</p>
+</section>
+{% endif %}
+{% endblock %}

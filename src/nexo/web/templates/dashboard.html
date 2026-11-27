@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, status_badge, page_header %}
+{% block title %}{{ current_ws.name }}{% endblock %}
+{% block content %}
+{% call page_header(current_ws.name, current_ws.description or (current_ws.area.name if current_ws.area else none)) %}
+  {% if current_ws.status == 'active' %}
+  <a class="btn btn--primary" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid) }}">{{ icon('upload') }}Subir documentos</a>
+  {% endif %}
+  <a class="btn" href="{{ url_for('workspaces.edit', ws_uuid=current_ws.uuid) }}">{{ icon('edit') }}Editar</a>
+{% endcall %}
+
+{% if current_ws.status == 'archived' %}
+<div class="alert alert--warning">{{ icon('archive') }}<span>Este espacio está archivado: puedes consultarlo, pero no añadir ni eliminar documentos.</span></div>
+{% endif %}
+
+<section class="stats" aria-label="Resumen del espacio">
+  <article class="stat">
+    <span class="stat__icon">{{ icon('file') }}</span>
+    <span class="stat__label">Documentos</span>
+    <span class="stat__value" data-stat="documents">{{ stats.documents }}</span>
+  </article>
+  <article class="stat">
+    <span class="stat__icon">{{ icon('layers') }}</span>
+    <span class="stat__label">Fragmentos indexados</span>
+    <span class="stat__value" data-stat="chunks">{{ stats.chunks }}</span>
+  </article>
+  <article class="stat">
+    <span class="stat__icon">{{ icon('refresh') }}</span>
+    <span class="stat__label">En proceso</span>
+    <span class="stat__value" data-stat="in_progress">{{ stats.in_progress }}</span>
+  </article>
+  <article class="stat{% if stats.errors %} stat--danger{% endif %}">
+    <span class="stat__icon">{{ icon('alert') }}</span>
+    <span class="stat__label">Errores de procesamiento</span>
+    <span class="stat__value" data-stat="errors">{{ stats.errors }}</span>
+  </article>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card__title">Últimas incorporaciones</h2>
+    {% if stats.recent %}
+    <ul class="list">
+      {% for doc_id, title, status in stats.recent %}
+      <li class="list__item">
+        <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=doc_id) }}">{{ icon('file') }}{{ title }}</a>
+        {{ status_badge(status) }}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty">
+      {{ icon('inbox', 'empty__icon') }}
+      <p>Todavía no hay documentos en este espacio.</p>
+      {% if current_ws.status == 'active' %}<a class="btn btn--small" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid) }}">Subir el primero</a>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2 class="card__title">Buscar en el espacio</h2>
+    <form class="search-inline" method="get" action="{{ url_for('search.index', ws_uuid=current_ws.uuid) }}" role="search">
+      <label class="visually-hidden" for="q-dash">Términos de búsqueda</label>
+      <input id="q-dash" name="q" type="search" placeholder="Nombre, sigla, código de política…">
+      <button class="btn btn--primary" type="submit">{{ icon('search') }}<span class="visually-hidden">Buscar</span></button>
+    </form>
+    <p class="hint">Búsqueda textual sobre los documentos indexados de este espacio. El asistente con IA llegará en la Fase 3.</p>
+  </section>
+</div>
+{% endblock %}

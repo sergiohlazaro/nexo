@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% block title %}Eliminar espacio{% endblock %}
+{% block content %}
+{{ page_header('Eliminar espacio', current_ws.name) }}
+<section class="card card--form card--danger">
+  {% if error %}<div class="alert alert--error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+  <p><strong>Esta acción no se puede deshacer.</strong> Se eliminarán la base de datos del espacio, sus documentos originales, fragmentos e índices.</p>
+  <p class="hint">El borrado elimina los ficheros del disco, pero no es un borrado forense: el sistema de archivos puede conservar restos hasta que se sobrescriban.</p>
+  <form method="post" class="form">
+    {{ csrf() }}
+    <div class="field">
+      <label for="confirm_name">Escribe <strong>{{ current_ws.name }}</strong> para confirmar</label>
+      <input id="confirm_name" name="confirm_name" required autocomplete="off">
+    </div>
+    <div class="form__actions">
+      <button class="btn btn--danger-solid" type="submit">{{ icon('trash') }}Eliminar definitivamente</button>
+      <a class="btn btn--ghost" href="{{ url_for('workspaces.index') }}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

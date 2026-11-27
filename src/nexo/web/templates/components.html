@@ -1,0 +1,41 @@
+{% macro icon(name, cls="") -%}
+<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro nav_item(href, icon_name, label, active=false, soon=none) -%}
+{% if href %}
+<a class="nav__item{% if active %} is-active{% endif %}" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ label }}</span></a>
+{% else %}
+<span class="nav__item is-disabled" aria-disabled="true">{{ icon(icon_name) }}<span>{{ label }}</span>{% if soon %}<span class="nav__soon">{{ soon }}</span>{% endif %}</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro flashes() -%}
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="flashes" role="status">
+  {% for category, message in messages %}
+  <div class="alert alert--{{ category }}">{{ icon({'success': 'check', 'error': 'alert', 'info': 'info'}.get(category, 'info')) }}<span>{{ message }}</span></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+{%- endmacro %}
+
+{% macro status_badge(status, detail="") -%}
+{% set tone = {'pending': 'muted', 'processing': 'info', 'completed': 'success', 'completed_with_warnings': 'warning', 'error': 'danger'}.get(status, 'muted') %}
+{% set ic = {'pending': 'clock', 'processing': 'refresh', 'completed': 'check', 'completed_with_warnings': 'alert', 'error': 'alert'}.get(status, 'clock') %}
+<span class="badge badge--{{ tone }}{% if status == 'processing' %} badge--spin{% endif %}"{% if detail %} title="{{ detail }}"{% endif %}>{{ icon(ic) }}{{ status | status_label }}</span>
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+
+{% macro page_header(title, subtitle=none) -%}
+<header class="page-header">
+  <div>
+    <h1 class="page-header__title">{{ title }}</h1>
+    {% if subtitle %}<p class="page-header__subtitle">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="page-header__actions">{{ caller() }}</div>{% endif %}
+</header>
+{%- endmacro %}

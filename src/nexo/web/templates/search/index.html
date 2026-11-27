@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header %}
+{% block title %}Buscar · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{{ page_header('Buscar', 'Búsqueda textual en ' ~ current_ws.name) }}
+<form class="search-bar" method="get" role="search"
+      hx-get="{{ url_for('search.index', ws_uuid=current_ws.uuid) }}"
+      hx-trigger="input changed delay:350ms from:#q, submit"
+      hx-target="#results" hx-push-url="true">
+  <label class="visually-hidden" for="q">Términos de búsqueda</label>
+  <span class="search-bar__icon">{{ icon('search') }}</span>
+  <input id="q" name="q" type="search" value="{{ query }}" placeholder="Nombre, sigla, aplicación, código de política…" autofocus autocomplete="off">
+  <button class="btn btn--primary" type="submit">Buscar</button>
+</form>
+<p class="hint">Se ignoran tildes y mayúsculas. Todos los términos deben aparecer en el fragmento.</p>
+<div id="results">{% include "search/_results.html" %}</div>
+{% endblock %}

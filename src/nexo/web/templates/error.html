@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "components.html" import icon %}
+{% block title %}{{ title }}{% endblock %}
+{% macro body() %}
+<section class="card card--narrow error-page">
+  <p class="error-page__code">{{ code }}</p>
+  <h1 class="card__title">{{ title }}</h1>
+  <p>{{ message }}</p>
+  {% if detail %}<p class="alert alert--info">{{ icon('info') }}<span>{{ detail }}</span></p>{% endif %}
+  <p><a class="btn" href="/">Volver al inicio</a></p>
+</section>
+{% endmacro %}
+{% block content %}{{ body() }}{% endblock %}
+{% block bare %}{{ body() }}{% endblock %}

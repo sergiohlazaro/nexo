@@ -1,0 +1,79 @@
+"""NEXO: local professional knowledge assistant."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from datetime import timedelta
+from pathlib import Path
+
+from flask import Flask
+from flask_wtf import CSRFProtect
+
+from nexo.config import ConfigError, Settings, ensure_data_dirs, load_settings
+from nexo.storage import migrations
+from nexo.storage.stores import GlobalStore, WorkspaceStore
+
+__version__ = "0.1.0"
+_WEB = Path(__file__).resolve().parent / "web"
+csrf = CSRFProtect()
+
+
+@dataclass
+class NexoContext:
+    settings: Settings
+    global_store: GlobalStore
+    workspace_store: WorkspaceStore
+
+    def close(self) -> None:
+        self.workspace_store.dispose_all()
+        self.global_store.dispose()
+
+
+def open_stores(settings: Settings, migrate_global: bool = True) -> NexoContext:
+    """Open the data directory. A brand-new global database is created on first run;
+    an existing outdated one requires `nexo db upgrade` (no implicit migrations)."""
+    ensure_data_dirs(settings)
+    global_store = GlobalStore(settings)
+    if migrations.current_revision(settings.global_db_path) is None:
+        if not migrate_global:
+            raise ConfigError("No existe la base global. Ejecuta `nexo db upgrade`.")
+        global_store.upgrade()
+    elif not global_store.is_current():
+        raise ConfigError("La base global necesita migrarse: ejecuta `nexo db upgrade`.")
+    return NexoContext(settings, global_store, WorkspaceStore(settings))
+
+
+def create_app(settings: Settings | None = None) -> Flask:
+    settings = settings or load_settings()
+    ctx = open_stores(settings)
+
+    app = Flask(
+        "nexo",
+        template_folder=str(_WEB / "templates"),
+        static_folder=str(_WEB / "static"),
+    )
+    app.config.update(
+        SECRET_KEY=settings.secret_key,
+        MAX_CONTENT_LENGTH=settings.max_upload_bytes + 256 * 1024,
+        SESSION_COOKIE_NAME="nexo_session",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Strict",
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+        WTF_CSRF_TIME_LIMIT=None,  # bound to the session lifetime instead
+        WTF_CSRF_SSL_STRICT=False,  # plain HTTP on loopback
+        SEND_FILE_MAX_AGE_DEFAULT=3600,
+        TEMPLATES_AUTO_RELOAD=False,
+    )
+    app.extensions["nexo"] = ctx
+
+    from nexo.web import register
+
+    register(app)
+    csrf.init_app(app)
+
+    if not settings.testing:
+        logging.basicConfig(
+            level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+        )
+    return app

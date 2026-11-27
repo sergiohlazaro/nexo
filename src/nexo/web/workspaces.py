@@ -1,0 +1,156 @@
+from __future__ import annotations
+
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
+
+from nexo.services import access, workspaces
+from nexo.services.workspaces import WorkspaceError
+from nexo.web.helpers import nexo, workspace_view
+
+bp = Blueprint("workspaces", __name__)
+
+
+@bp.app_context_processor
+def inject_workspaces():  # type: ignore[no-untyped-def]
+    user = g.get("user")
+    gdb = g.get("gdb")
+    if user is None or gdb is None:
+        return {"nav_workspaces": [], "current_ws": None}
+    active = [w for w in workspaces.list_for_user(gdb, user.id) if w.status == "active"]
+    return {"nav_workspaces": active, "current_ws": g.get("workspace")}
+
+
+@bp.get("/")
+def home():  # type: ignore[no-untyped-def]
+    candidates = [w for w in workspaces.list_for_user(g.gdb, g.user.id) if w.status == "active"]
+    preferred = session.get("active_ws")
+    for ws in candidates:
+        if ws.uuid == preferred:
+            return redirect(url_for("workspaces.dashboard", ws_uuid=ws.uuid))
+    if candidates:
+        return redirect(url_for("workspaces.dashboard", ws_uuid=candidates[0].uuid))
+    return redirect(url_for("workspaces.index"))
+
+
+@bp.get("/espacios")
+def index():  # type: ignore[no-untyped-def]
+    all_ws = workspaces.list_for_user(g.gdb, g.user.id)
+    return render_template(
+        "workspaces/index.html",
+        active=[w for w in all_ws if w.status == "active"],
+        archived=[w for w in all_ws if w.status == "archived"],
+    )
+
+
+@bp.route("/espacios/nuevo", methods=["GET", "POST"])
+def create():  # type: ignore[no-untyped-def]
+    form = {"name": "", "description": "", "area": ""}
+    error = None
+    if request.method == "POST":
+        form = {k: request.form.get(k, "") for k in form}
+        try:
+            ws = workspaces.create(
+                g.gdb,
+                nexo().workspace_store,
+                g.user.id,
+                form["name"],
+                form["description"],
+                form["area"],
+            )
+            g.gdb.commit()
+        except WorkspaceError as exc:
+            g.gdb.rollback()
+            error = str(exc)
+        else:
+            session["active_ws"] = ws.uuid
+            flash(f"Espacio «{ws.name}» creado.", "success")
+            return redirect(url_for("workspaces.dashboard", ws_uuid=ws.uuid))
+    status = 400 if error else 200
+    return render_template("workspaces/form.html", form=form, error=error, workspace=None), status
+
+
+@bp.post("/espacios/seleccionar")
+def select():  # type: ignore[no-untyped-def]
+    ws_uuid = request.form.get("ws", "")
+    try:
+        ws = access.authorize(g.gdb, g.user.id, ws_uuid, "read")
+    except (access.NotVisibleError, access.AccessDeniedError):
+        abort(404)
+    return redirect(url_for("workspaces.dashboard", ws_uuid=ws.uuid))
+
+
+@bp.get("/w/<ws_uuid>/")
+@workspace_view("read")
+def dashboard(workspace, handle, _db):  # type: ignore[no-untyped-def]
+    return render_template("dashboard.html", stats=workspaces.stats(handle))
+
+
+@bp.route("/w/<ws_uuid>/editar", methods=["GET", "POST"])
+@workspace_view("admin")
+def edit(workspace, _handle, _db):  # type: ignore[no-untyped-def]
+    form = {
+        "name": workspace.name,
+        "description": workspace.description,
+        "area": workspace.area.name if workspace.area else "",
+    }
+    error = None
+    if request.method == "POST":
+        form = {k: request.form.get(k, "") for k in form}
+        try:
+            workspaces.update(g.gdb, workspace, form["name"], form["description"], form["area"])
+            g.gdb.commit()
+        except WorkspaceError as exc:
+            g.gdb.rollback()
+            error = str(exc)
+        else:
+            flash("Cambios guardados.", "success")
+            return redirect(url_for("workspaces.dashboard", ws_uuid=workspace.uuid))
+    status = 400 if error else 200
+    return render_template(
+        "workspaces/form.html", form=form, error=error, workspace=workspace
+    ), status
+
+
+@bp.post("/w/<ws_uuid>/archivar")
+@workspace_view("admin")
+def archive(workspace, _handle, _db):  # type: ignore[no-untyped-def]
+    workspaces.set_archived(g.gdb, workspace, g.user.id, archived=True)
+    g.gdb.commit()
+    if session.get("active_ws") == workspace.uuid:
+        session.pop("active_ws")
+    flash(f"Espacio «{workspace.name}» archivado. Sigue disponible en modo lectura.", "info")
+    return redirect(url_for("workspaces.index"))
+
+
+@bp.post("/w/<ws_uuid>/desarchivar")
+@workspace_view("admin")
+def unarchive(workspace, _handle, _db):  # type: ignore[no-untyped-def]
+    workspaces.set_archived(g.gdb, workspace, g.user.id, archived=False)
+    g.gdb.commit()
+    flash(f"Espacio «{workspace.name}» activo de nuevo.", "success")
+    return redirect(url_for("workspaces.dashboard", ws_uuid=workspace.uuid))
+
+
+@bp.route("/w/<ws_uuid>/eliminar", methods=["GET", "POST"])
+@workspace_view("admin")
+def delete(workspace, _handle, db):  # type: ignore[no-untyped-def]
+    error = None
+    if request.method == "POST":
+        db.close()  # release the workspace database before removing its files
+        g.pop("wdb", None)
+        try:
+            workspaces.delete(
+                g.gdb,
+                nexo().workspace_store,
+                workspace,
+                g.user.id,
+                request.form.get("confirm_name", ""),
+            )
+        except WorkspaceError as exc:
+            error = str(exc)
+        else:
+            if session.get("active_ws") == workspace.uuid:
+                session.pop("active_ws")
+            flash(f"Espacio «{workspace.name}» eliminado.", "success")
+            return redirect(url_for("workspaces.index"))
+    status = 400 if error else 200
+    return render_template("workspaces/delete.html", error=error), status

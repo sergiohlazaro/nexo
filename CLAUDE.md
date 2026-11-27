@@ -14,7 +14,7 @@ Uso individual, local-first, sin dependencias cloud obligatorias.
 
 ## Estado actual
 
-Fase: **0 — Análisis y arquitectura: cerrada** (decisiones aprobadas el 27-11-2026). Siguiente: **Fase 1** (actualiza esta línea al cerrar cada fase).
+Fase: **1 — Base de la aplicación + vertical documental: implementada, pendiente de revisión manual** (27-11-2026). Siguiente: revisión de la interfaz en el navegador y resto de la Fase 2 (actualiza esta línea al cerrar cada fase).
 
 ## Decisiones (aprobadas en la Fase 0, 27-11-2026)
 
@@ -68,12 +68,16 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 
 ## Comandos
 
-<!-- Completar en la Fase 1 con los comandos reales verificados -->
-- Entorno: _pendiente_
-- Arranque web: _pendiente_
-- Worker: _pendiente_
-- Pruebas: _pendiente_
-- Lint: _pendiente_
+Verificados el 27-11-2026 (Fase 1), desde la raíz del repositorio:
+
+- Entorno: `uv sync` (crea `.venv` con el Python 3.13 del sistema a partir de `uv.lock`)
+- Crear o migrar bases: `uv run nexo db upgrade`
+- Crear usuario: `uv run nexo user create`
+- Arranque web + worker: `uv run nexo serve` (solo `127.0.0.1`; `Ctrl+C` detiene ambos)
+- Solo web / solo worker (depuración): `uv run nexo web` · `uv run nexo worker`
+- Pruebas: `uv run pytest` (excluye `llm` y `perf`; `uv run pytest -m llm` con LM Studio)
+- Lint y formato: `uv run ruff check src tests` · `uv run ruff format src tests`
+- Desarrollo: siempre `NEXO_DATA_DIR=./var/dev` en `.env`
 
 ## Forma de trabajar
 

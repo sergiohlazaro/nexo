@@ -1,0 +1,6 @@
+{% from "components.html" import icon %}
+{% if status.available %}
+<span class="badge badge--success" title="{{ status.models | join(', ') }}">{{ icon('cpu') }}IA disponible</span>
+{% else %}
+<span class="badge badge--warning" title="{{ status.message }}">{{ icon('cpu') }}IA no disponible</span>
+{% endif %}
