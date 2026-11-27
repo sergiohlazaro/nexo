@@ -1,0 +1,50 @@
+{% from "components.html" import icon, csrf %}
+
+{% macro entity_link(e) -%}
+<a class="entity-link" href="{{ url_for('knowledge.entity', ws_uuid=current_ws.uuid, entity_id=e.id) }}">{{ e.name }}</a>
+{%- endmacro %}
+
+{% macro type_badge(type_) -%}
+<span class="type-badge type-badge--{{ type_ }}">{{ ENTITY_TYPES.get(type_, type_) }}</span>
+{%- endmacro %}
+
+{% macro status_badges(a) -%}
+{% set tone = {'pending': 'muted', 'verified': 'success', 'rejected': 'danger', 'obsolete': 'warning'}[a.review_status] %}
+<span class="badge badge--{{ tone }}">{{ REVIEW_STATUSES[a.review_status] }}</span>
+<span class="origin origin--{{ a.origin }}">{{ ORIGINS.get(a.origin, a.origin) }}</span>
+{%- endmacro %}
+
+{# One fact. `side`: 'out' shows the object (on the subject's page), 'in' shows the
+   subject (on the object's page), 'full' shows subject → predicate → object. #}
+{% macro fact(a, side='full', actions=true) %}
+<li class="fact fact--{{ a.review_status }}{% if a.origin == 'manual' %} fact--manual{% endif %}">
+  <div class="fact__main">
+    <span class="fact__text">
+      {% if side == 'full' %}{{ entity_link(a.subject) }} <span class="fact__pred">{{ PREDICATES[a.predicate].label | lower }}</span> {% endif %}
+      {% if side == 'in' %}{{ entity_link(a.subject) }}{% if a.subject.type %} {{ type_badge(a.subject.type) }}{% endif %}
+      {% elif a.object_entity %}{{ entity_link(a.object_entity) }} {{ type_badge(a.object_entity.type) }}
+      {% else %}<strong>{{ a.object_value }}</strong>{% endif %}
+    </span>
+    <span class="fact__badges">{{ status_badges(a) }}</span>
+    {% if actions and current_ws.status == 'active' and a.review_status in ('pending', 'obsolete') %}
+    <span class="fact__actions">
+      <form method="post" action="{{ url_for('knowledge.verify', ws_uuid=current_ws.uuid, assertion_id=a.id) }}">{{ csrf() }}<button class="btn btn--small" type="submit" title="Confirmar como hecho verificado">{{ icon('check') }}Verificar</button></form>
+      <form method="post" action="{{ url_for('knowledge.reject', ws_uuid=current_ws.uuid, assertion_id=a.id) }}">{{ csrf() }}<button class="btn btn--small btn--ghost btn--danger" type="submit" title="Descartar: no se volverá a proponer">Rechazar</button></form>
+    </span>
+    {% endif %}
+  </div>
+  {% if a.note %}<p class="fact__note">{{ a.note }}</p>{% endif %}
+  {% if a.evidence %}
+  <ul class="fact__evidence">
+    {% for ev in a.evidence %}
+    <li>
+      <blockquote>«{{ ev.quote }}»</blockquote>
+      <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=ev.document_id, version=ev.version_id) }}#f{{ ev.chunk_id }}">{{ icon('file') }}Ver fuente{% if ev.page %} · pág. {{ ev.page }}{% endif %}{% if ev.section_path %} · {{ ev.section_path }}{% endif %}</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif a.origin == 'manual' %}
+  <p class="fact__note">Introducido manualmente; sin fuente documental.</p>
+  {% endif %}
+</li>
+{% endmacro %}

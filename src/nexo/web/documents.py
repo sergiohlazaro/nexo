@@ -13,6 +13,7 @@ from flask import (
 )
 
 from nexo.ingestion.storage import TooLargeError
+from nexo.knowledge import service as knowledge_service
 from nexo.services import audit, documents
 from nexo.services.documents import MetadataError
 from nexo.storage.workspace_models import CONFIDENTIALITY, STATUS_PENDING, STATUS_PROCESSING
@@ -137,6 +138,8 @@ def detail(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-
         accept=ACCEPT,
         form=None,
         error=None,
+        fact_count=knowledge_service.document_assertion_count(db, doc.id),
+        ai_configured=nexo().llm is not None,
     )
 
 
@@ -220,6 +223,8 @@ def metadata(workspace, handle, db, document_id: int):  # type: ignore[no-untype
             accept=ACCEPT,
             form=form,
             error=str(exc),
+            fact_count=knowledge_service.document_assertion_count(db, doc.id),
+            ai_configured=nexo().llm is not None,
         ), 400
     flash("Metadatos guardados.", "success")
     return redirect(url_for("documents.detail", ws_uuid=workspace.uuid, document_id=doc.id))
@@ -246,3 +251,22 @@ def retry(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-d
     documents.retry(db, doc)
     flash(f"«{doc.title}» vuelve a la cola de procesamiento.", "info")
     return redirect(url_for("documents.index", ws_uuid=workspace.uuid))
+
+
+@bp.post("/<int:document_id>/extraer")
+@workspace_view("write")
+def extract(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def]
+    doc = _document_or_404(db, document_id)
+    version = doc.effective_version
+    if nexo().llm is None:
+        flash("No hay modelo de chat configurado para extraer conocimiento.", "error")
+    elif version is None or version.chunk_count == 0:
+        flash("El documento aún no tiene contenido procesado.", "error")
+    else:
+        documents.request_extraction(db, [version.id])
+        flash(
+            f"Extracción de conocimiento de «{doc.title}» en cola. Las propuestas aparecerán en "
+            "«Pendientes de revisión».",
+            "info",
+        )
+    return redirect(url_for("documents.detail", ws_uuid=workspace.uuid, document_id=doc.id))

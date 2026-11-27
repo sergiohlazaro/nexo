@@ -39,3 +39,19 @@ tablas específicas y genéricas, y no usar una base de grafos sin necesidad.
 - Las fichas (persona, equipo…) son vistas compuestas; requieren repositorios específicos.
 - Validaciones por tipo (p. ej. `email` solo para `person`) en el servicio, no en el esquema.
 - Se detalla en la Fase 4; en las fases 1–3 solo se crean las tablas que se usan.
+
+## Implementación (27-11-2026, Fase 4)
+
+- Tablas: `entity` (único por tipo + nombre normalizado), `assertion` (único por sujeto,
+  relación y objeto; `object_key` unifica entidad o valor literal), `evidence` (cita,
+  documento, versión, fragmento, página y apartado, **sin claves foráneas** para que la
+  procedencia sobreviva) y `conflict`. No hay tabla `review_item`: la cola se calcula
+  (propuestas pendientes, contradicciones abiertas, obsoletas y lagunas).
+- Vocabulario cerrado en `knowledge/vocabulary.py`: 7 tipos y 9 relaciones con tipos de
+  sujeto y objeto permitidos.
+- Validación determinista de lo extraído: tipos y relación válidos, sujeto y objeto
+  presentes en el fragmento y cita literal que mencione al menos uno de los dos (exigir
+  ambos rechazaba correferencias y bajó la cobertura de 4/9 a 1/9 en la evaluación).
+- Contradicción: misma aprobación o responsabilidad (o distinto cargo de una persona) según
+  documentos distintos. NEXO no la resuelve; el usuario elige A, B o ambas.
+- Los pasos ordenados de procedimiento (`procedure_step`) se aplazan a la Fase 5.

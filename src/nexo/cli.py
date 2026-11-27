@@ -75,9 +75,9 @@ def worker() -> None:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
     try:
-        Worker(settings, ctx.global_store, ctx.workspace_store, embedder=ctx.embedder).run_forever(
-            stop
-        )
+        Worker(
+            settings, ctx.global_store, ctx.workspace_store, embedder=ctx.embedder, llm=ctx.llm
+        ).run_forever(stop)
     finally:
         ctx.close()
 

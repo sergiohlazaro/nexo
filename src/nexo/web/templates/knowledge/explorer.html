@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% from "knowledge/_macros.html" import type_badge with context %}
+{% block title %}{{ title }} · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{% call page_header(title, 'Conocimiento estructurado de ' ~ current_ws.name ~ ', con su procedencia documental.') %}
+  {% if current_ws.status == 'active' and ai_configured %}
+  <form method="post" action="{{ url_for('knowledge.extract_all', ws_uuid=current_ws.uuid) }}" data-confirm="¿Extraer conocimiento de todos los documentos? Puede tardar varios minutos; las propuestas quedarán pendientes de revisión.">{{ csrf() }}<button class="btn" type="submit">{{ icon('sparkles') }}Extraer de todos los documentos</button></form>
+  {% endif %}
+{% endcall %}
+
+<div class="kn-toolbar">
+  <form class="kn-search" method="get" role="search">
+    {% if selected_type %}<input type="hidden" name="tipo" value="{{ selected_type }}">{% endif %}
+    <span class="kn-search__icon">{{ icon('search') }}</span>
+    <label class="visually-hidden" for="kq">Filtrar por nombre</label>
+    <input id="kq" name="q" type="search" value="{{ query }}" placeholder="Filtrar por nombre…">
+  </form>
+  {% if section == 'explorer' %}
+  <nav class="kn-types" aria-label="Tipos de entidad">
+    <a class="kn-type{% if not selected_type %} is-active{% endif %}" href="{{ url_for('knowledge.explorer', ws_uuid=current_ws.uuid, q=query or none) }}">Todo <span>{{ counts.values() | sum }}</span></a>
+    {% for key, label in ENTITY_TYPES_PLURAL.items() %}
+    <a class="kn-type{% if selected_type == key %} is-active{% endif %}" href="{{ url_for('knowledge.explorer', ws_uuid=current_ws.uuid, tipo=key, q=query or none) }}">{{ label }} <span>{{ counts.get(key, 0) }}</span></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</div>
+
+{% if rows %}
+<ul class="kn-grid">
+  {% for row in rows %}
+  <li class="kn-card">
+    <a class="kn-card__link" href="{{ url_for('knowledge.entity', ws_uuid=current_ws.uuid, entity_id=row.entity.id) }}">
+      <span class="kn-card__name">{{ row.entity.name }}</span>
+      <span class="kn-card__meta">{{ type_badge(row.entity.type) }}<span class="muted">{{ row.relations }} relaci{{ 'ón' if row.relations == 1 else 'ones' }}</span></span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<section class="card empty">
+  {{ icon('compass', 'empty__icon') }}
+  {% if query %}<p>Nada coincide con «{{ query }}».</p>
+  {% else %}<p>Todavía no hay conocimiento estructurado. Extráelo de los documentos o añádelo a mano.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if current_ws.status == 'active' %}
+<details class="card disclosure kn-new">
+  <summary>{{ icon('plus') }}Añadir entidad a mano</summary>
+  <form class="form kn-new__form" method="post" action="{{ url_for('knowledge.create_entity', ws_uuid=current_ws.uuid) }}">
+    {{ csrf() }}
+    <div class="field">
+      <label for="new-type">Tipo</label>
+      <select id="new-type" name="type">
+        {% for key, label in ENTITY_TYPES.items() %}<option value="{{ key }}"{% if key == default_type %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="new-name">Nombre</label>
+      <input id="new-name" name="name" required maxlength="200">
+    </div>
+    <div class="form__actions"><button class="btn btn--primary" type="submit">{{ icon('check') }}Crear</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

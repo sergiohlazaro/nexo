@@ -97,7 +97,7 @@ def upload(client: FlaskClient, ws: str, filename: str, data: bytes):
 def run_worker(app: Flask) -> int:
     ctx = app.extensions["nexo"]
     return Worker(
-        ctx.settings, ctx.global_store, ctx.workspace_store, embedder=ctx.embedder
+        ctx.settings, ctx.global_store, ctx.workspace_store, embedder=ctx.embedder, llm=ctx.llm
     ).run_once()
 
 

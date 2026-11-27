@@ -213,3 +213,76 @@ class Citation(WorkspaceBase):
     chunk_id: Mapped[int] = mapped_column(Integer, index=True)
     document_id: Mapped[int] = mapped_column(Integer)
     version_id: Mapped[int] = mapped_column(Integer)
+
+
+class Entity(WorkspaceBase):
+    __tablename__ = "entity"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    type: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(200))
+    normalized_name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    origin: Mapped[str] = mapped_column(String(12), default="extracted")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class Assertion(WorkspaceBase):
+    __tablename__ = "assertion"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subject_id: Mapped[int] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
+    predicate: Mapped[str] = mapped_column(String(30))
+    object_entity_id: Mapped[int | None] = mapped_column(
+        ForeignKey("entity.id", ondelete="CASCADE"), index=True
+    )
+    object_value: Mapped[str] = mapped_column(String(300), default="")
+    object_key: Mapped[str] = mapped_column(String(320))
+    origin: Mapped[str] = mapped_column(String(12))
+    review_status: Mapped[str] = mapped_column(String(12), default="pending", index=True)
+    note: Mapped[str] = mapped_column(Text, default="")
+    reviewed_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+    subject: Mapped[Entity] = relationship(foreign_keys=[subject_id], lazy="joined")
+    object_entity: Mapped[Entity | None] = relationship(
+        foreign_keys=[object_entity_id], lazy="joined"
+    )
+    evidence: Mapped[list[Evidence]] = relationship(
+        order_by="Evidence.id", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class Evidence(WorkspaceBase):
+    __tablename__ = "evidence"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assertion_id: Mapped[int] = mapped_column(
+        ForeignKey("assertion.id", ondelete="CASCADE"), index=True
+    )
+    # No foreign keys: provenance outlives deleted or reprocessed sources.
+    document_id: Mapped[int] = mapped_column(Integer)
+    version_id: Mapped[int] = mapped_column(Integer, index=True)
+    chunk_id: Mapped[int] = mapped_column(Integer)
+    quote: Mapped[str] = mapped_column(Text)
+    page: Mapped[int | None]
+    section_path: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Conflict(WorkspaceBase):
+    __tablename__ = "conflict"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    assertion_a_id: Mapped[int] = mapped_column(ForeignKey("assertion.id", ondelete="CASCADE"))
+    assertion_b_id: Mapped[int] = mapped_column(ForeignKey("assertion.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(12), default="open")
+    resolution: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    resolved_at: Mapped[datetime | None]
+
+    assertion_a: Mapped[Assertion] = relationship(foreign_keys=[assertion_a_id], lazy="joined")
+    assertion_b: Mapped[Assertion] = relationship(foreign_keys=[assertion_b_id], lazy="joined")

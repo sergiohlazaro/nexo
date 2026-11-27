@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, csrf %}
+{% from "knowledge/_macros.html" import fact, type_badge with context %}
+{% block title %}{{ entity.name }} · {{ current_ws.name }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="kn-eyebrow">{{ type_badge(entity.type) }}{% if entity.origin == 'manual' %}<span class="origin origin--manual">Manual</span>{% endif %}</p>
+    <h1 class="page-header__title">{{ entity.name }}</h1>
+  </div>
+  <div class="page-header__actions">
+    <a class="btn btn--ghost" href="{{ url_for('knowledge.explorer', ws_uuid=current_ws.uuid) }}">Explorador</a>
+  </div>
+</header>
+
+{% if error %}<div class="alert alert--error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+
+<div class="kn-entity">
+  <div class="stack">
+    {% for group in outgoing %}
+    <section class="card kn-group">
+      <h2 class="kn-group__title">{{ group.label }}</h2>
+      <ul class="facts">{% for a in group.items %}{{ fact(a, 'out') }}{% endfor %}</ul>
+    </section>
+    {% endfor %}
+    {% for group in incoming %}
+    <section class="card kn-group">
+      <h2 class="kn-group__title">{{ group.label }}</h2>
+      <ul class="facts">{% for a in group.items %}{{ fact(a, 'in') }}{% endfor %}</ul>
+    </section>
+    {% endfor %}
+    {% if not outgoing and not incoming %}
+    <section class="card empty">
+      {{ icon('compass', 'empty__icon') }}
+      <p>Aún no hay relaciones conocidas para esta entidad.</p>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="stack">
+    <section class="card">
+      <h2 class="card__title">Leyenda</h2>
+      <ul class="kn-legend">
+        <li><span class="badge badge--success">Verificado</span> confirmado por ti</li>
+        <li><span class="badge badge--muted">Pendiente</span> propuesto, sin revisar</li>
+        <li><span class="badge badge--warning">Obsoleto</span> su fuente ya no está vigente</li>
+        <li><span class="origin origin--extracted">Extraído</span> de un documento</li>
+        <li><span class="origin origin--manual">Manual</span> añadido por ti</li>
+      </ul>
+    </section>
+    {% if current_ws.status == 'active' and allowed_predicates %}
+    <section class="card">
+      <h2 class="card__title">Añadir relación</h2>
+      <form class="form" method="post" action="{{ url_for('knowledge.add_relation', ws_uuid=current_ws.uuid, entity_id=entity.id) }}">
+        {{ csrf() }}
+        <div class="field">
+          <label for="predicate">Relación</label>
+          <select id="predicate" name="predicate">
+            {% for p in allowed_predicates %}<option value="{{ p.key }}">{{ p.label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="target">Destino</label>
+          <input id="target" name="target" required maxlength="300" placeholder="Nombre o texto">
+        </div>
+        <div class="field">
+          <label for="target_type">Tipo del destino</label>
+          <select id="target_type" name="target_type">
+            <option value="{{ VALUE }}">Texto (cargo, teléfono…)</option>
+            {% for key, label in ENTITY_TYPES.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <p class="hint">Lo que añades a mano queda como verificado y marcado como «Manual».</p>
+        <div class="form__actions"><button class="btn btn--primary" type="submit">{{ icon('plus') }}Añadir</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

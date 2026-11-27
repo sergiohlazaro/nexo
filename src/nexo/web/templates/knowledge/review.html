@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% from "knowledge/_macros.html" import fact, entity_link, status_badges with context %}
+{% block title %}Pendientes de revisión · {{ current_ws.name }}{% endblock %}
+
+{% macro conflict_side(a, label) %}
+<div class="conflict__side">
+  <p class="conflict__label">{{ label }}</p>
+  <p>{{ entity_link(a.subject) }} <span class="fact__pred">{{ PREDICATES[a.predicate].label | lower }}</span>
+    {% if a.object_entity %}{{ entity_link(a.object_entity) }}{% else %}<strong>{{ a.object_value }}</strong>{% endif %}</p>
+  <p>{{ status_badges(a) }}</p>
+  {% for ev in a.evidence %}
+  <blockquote>«{{ ev.quote }}»</blockquote>
+  <a class="conflict__src" href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=ev.document_id, version=ev.version_id) }}#f{{ ev.chunk_id }}">{{ icon('file') }}Ver fuente</a>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% block content %}
+{{ page_header('Pendientes de revisión', 'Lo extraído automáticamente no es un hecho hasta que lo verificas.') }}
+
+<nav class="tabs" aria-label="Vistas">
+  <a class="tab{% if view == 'propuestas' %} is-active{% endif %}" href="{{ url_for('knowledge.review', ws_uuid=current_ws.uuid) }}">Propuestas y contradicciones <span>{{ pending | length + conflicts | length }}</span></a>
+  <a class="tab{% if view == 'obsoletas' %} is-active{% endif %}" href="{{ url_for('knowledge.review', ws_uuid=current_ws.uuid, vista='obsoletas') }}">Obsoletas <span>{{ obsolete | length }}</span></a>
+  <a class="tab{% if view == 'lagunas' %} is-active{% endif %}" href="{{ url_for('knowledge.review', ws_uuid=current_ws.uuid, vista='lagunas') }}">Lagunas <span>{{ gaps.total }}</span></a>
+</nav>
+
+{% if view == 'propuestas' %}
+  {% if conflicts %}
+  <h2 class="section-title">Posible contradicción</h2>
+  {% for c in conflicts %}
+  <section class="card conflict">
+    <p class="conflict__intro">{{ icon('alert') }}Dos fuentes distintas dicen cosas diferentes sobre «{{ PREDICATES[c.kind].label | lower }}». NEXO no lo decide por ti.</p>
+    <div class="conflict__sides">
+      {{ conflict_side(c.assertion_a, 'A') }}
+      {{ conflict_side(c.assertion_b, 'B') }}
+    </div>
+    {% if current_ws.status == 'active' %}
+    <form class="conflict__actions" method="post" action="{{ url_for('knowledge.resolve', ws_uuid=current_ws.uuid, conflict_id=c.id) }}">
+      {{ csrf() }}
+      <button class="btn btn--small" name="decision" value="a" type="submit">Vale A</button>
+      <button class="btn btn--small" name="decision" value="b" type="submit">Vale B</button>
+      <button class="btn btn--small btn--ghost" name="decision" value="both" type="submit">Las dos son válidas</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endfor %}
+  {% endif %}
+
+  <h2 class="section-title">Propuestas sin revisar</h2>
+  {% if pending %}
+  <section class="card"><ul class="facts">{% for a in pending %}{{ fact(a, 'full') }}{% endfor %}</ul></section>
+  {% else %}
+  <section class="card empty">{{ icon('check', 'empty__icon') }}<p>No hay propuestas pendientes.</p></section>
+  {% endif %}
+
+{% elif view == 'obsoletas' %}
+  {% if obsolete %}
+  <p class="hint">Hechos cuya única fuente se eliminó o fue sustituida. Verifícalos si siguen siendo ciertos o recházalos.</p>
+  <section class="card"><ul class="facts">{% for a in obsolete %}{{ fact(a, 'full') }}{% endfor %}</ul></section>
+  {% else %}
+  <section class="card empty">{{ icon('check', 'empty__icon') }}<p>No hay conocimiento obsoleto.</p></section>
+  {% endif %}
+
+{% else %}
+  {% macro gap_list(title, hint, items) %}
+  <section class="card gap">
+    <h2 class="card__title">{{ title }} <span class="badge badge--muted">{{ items | length }}</span></h2>
+    <p class="hint">{{ hint }}</p>
+    {% if items %}<ul class="gap__list">{% for e in items %}<li>{{ entity_link(e) }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">Nada pendiente.</p>{% endif %}
+  </section>
+  {% endmacro %}
+  <div class="grid-2">
+    {{ gap_list('Procesos sin responsable', 'Procesos y procedimientos sin nadie que los apruebe o sea responsable.', gaps.activities_without_owner) }}
+    {{ gap_list('Personas sin equipo', 'Personas sin equipo o departamento conocido.', gaps.people_without_team) }}
+    {{ gap_list('Herramientas sin responsable', 'Herramientas o sistemas sin responsable ni gestor.', gaps.tools_without_owner) }}
+    <section class="card gap">
+      <h2 class="card__title">Contradicciones abiertas <span class="badge badge--muted">{{ conflicts | length }}</span></h2>
+      <p class="hint">Fuentes distintas que no coinciden.</p>
+      {% if conflicts %}<a class="btn btn--small" href="{{ url_for('knowledge.review', ws_uuid=current_ws.uuid) }}">Revisarlas</a>{% else %}<p class="muted">Nada pendiente.</p>{% endif %}
+    </section>
+  </div>
+{% endif %}
+{% endblock %}

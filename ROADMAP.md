@@ -1,7 +1,7 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 3 — implementada, evaluada y revisada en el navegador el 27-11-2026** (ver §4.1).
-Siguiente paso: Fase 4 (entidades, aserciones, personas, equipos, procesos y revisión).
+**Fase actual: 4 — implementada, evaluada y revisada en el navegador el 27-11-2026** (ver §4.1).
+Siguiente paso: Fase 5 (memoria personal, notas, favoritos, guías con pasos, pendientes de aprendizaje).
 
 ## 1. Fases
 
@@ -11,7 +11,7 @@ Siguiente paso: Fase 4 (entidades, aserciones, personas, equipos, procesos y rev
 | 1 | Base de la aplicación: Flask, bases global y por espacio, migraciones, usuario, espacios, layout, dashboard, errores, temas | ✅ Hecha (27-11-2026) |
 | 2 | Repositorio documental: carga, validación, worker, extracción, fragmentación, FTS5, visor, duplicados, versiones, eliminación | ✅ Hecha (27-11-2026). Fuera de alcance: cambios entre versiones (Fase 6) |
 | 3 | IA: adaptador, embeddings, `sqlite-vec`, búsqueda híbrida, RAG con citas validadas, historial, evaluación | ✅ Hecha (27-11-2026) |
-| 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ⏳ Pendiente |
+| 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ✅ Hecha (27-11-2026). Los pasos ordenados de procedimiento pasan a la Fase 5 |
 | 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ⏳ Pendiente |
 | 6 | Agentes y habilidades, procesamiento incremental, cambios entre versiones, diagramas, parsing aislado | ⏳ Pendiente |
 | 7 | Conectores, importación/exportación, copias de seguridad, SQLCipher, rendimiento, systemd | ⏳ Pendiente |
@@ -122,6 +122,32 @@ automática marcada `llm` (requiere LM Studio), **[M]** paso manual. Todo con
 | 3.16 | Latencia de una respuesta típica medida y anotada (sin compromisos previos) | [L] |
 | 3.17 | El razonamiento del modelo (`<think>`, `reasoning_content`) nunca se muestra ni se guarda | [A] |
 
+### Fase 4 — Base de conocimiento
+
+Diseño (ADR 0009): entidades + aserciones con evidencia. La extracción la hace el modelo
+local fragmento a fragmento, pero **el código decide qué se acepta**: vocabulario cerrado
+de tipos y predicados, y la cita literal y los nombres deben aparecer en el fragmento. Se
+lanza a petición (por documento o por espacio) para no ocupar la GPU sin necesidad. Los
+pasos ordenados de procedimiento quedan para la Fase 5 (guías de trabajo).
+
+| # | Criterio | Verificación |
+|---|---|---|
+| 4.1 | Extraer un documento sintético crea entidades (persona, equipo, proceso…) y aserciones «pendientes», cada una con su cita literal, que aparece en el fragmento, y enlace a él | [A] modelo simulado; [L] modelo real |
+| 4.2 | Un hecho cuya cita o cuyos nombres no aparecen en el fragmento se descarta (no se inventan nombres) | [A] |
+| 4.3 | Tipos o predicados fuera del vocabulario cerrado se descartan | [A] |
+| 4.4 | Lo extraído nace «pendiente»; solo el usuario lo verifica o rechaza; un rechazado no se vuelve a proponer al reextraer | [A] |
+| 4.5 | Reextraer un documento es idempotente: no duplica entidades, aserciones ni evidencias | [A] |
+| 4.6 | Las fichas de persona, equipo y proceso muestran relaciones navegables en ambos sentidos, con estado y origen visibles | [A] + [M] |
+| 4.7 | Alta manual de entidades y relaciones (origen «manual»), diferenciada visualmente de lo extraído | [A] |
+| 4.8 | Dos documentos distintos que atribuyen la misma aprobación a responsables distintos generan un conflicto en «Pendientes», sin resolverlo; el usuario lo resuelve | [A] |
+| 4.9 | Al eliminar o sustituir un documento, las aserciones cuya única evidencia era él pasan a «obsoleta» y aparecen en «Pendientes»; las que tienen otra evidencia se mantienen | [A] |
+| 4.10 | «Pendientes» muestra lagunas: procesos sin responsable, personas sin equipo, herramientas sin responsable, conflictos abiertos | [A] |
+| 4.11 | Aislamiento: las entidades de un espacio no aparecen en otro ni son accesibles por URL | [A] |
+| 4.12 | Sin IA, la extracción queda en cola y se reintenta sin gastar intentos | [A] |
+| 4.13 | El asistente aprovecha el conocimiento verificado: si la pregunta nombra una entidad, las evidencias de sus aserciones verificadas entran en el contexto y se pueden citar | [A] |
+| 4.14 | Explorador y páginas de Personas y equipos, Procesos y Procedimientos navegables, con buscador y contadores reales | [A] + [M] |
+| 4.15 | Calidad de la extracción medida con el modelo real sobre el corpus sintético: hechos esperados encontrados y propuestas descartadas por el validador | [L] informe |
+
 ### 4.1. Estado de los criterios (27-11-2026)
 
 Ejecución: `uv run pytest` → **82 pruebas en verde** (incluida la e2e de `nexo serve`), Ruff
@@ -149,6 +175,11 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 | 3.15 | ✅ `tests/rag_eval/REPORT.md`: recuperación@8 17/17, respuesta 16/17, citas 17/17, sin documentación 5/5 |
 | 3.16 | ✅ Mediana 13,2 s, máximo 28,6 s por respuesta (qwen3.5-4b, contexto 8 k, GTX 1050) |
 
+| Fase 4 | Estado |
+|---|---|
+| 4.1–4.14 | ✅ Pruebas automáticas con modelo simulado (`tests/integration/test_knowledge.py`, 14 pruebas) y revisión en Edge (extracción, verificación, rechazo, fichas) |
+| 4.15 | ✅ `tests/rag_eval/KNOWLEDGE_REPORT.md`: 4/9 hechos de referencia; de 11 propuestas aceptadas, 8 correctas; ningún nombre inventado aceptado; ~8,5 s por fragmento |
+
 ## 5. Incidencias abiertas
 
 - Fase 0: la llamada de prueba a `/v1/embeddings` provocó la carga JIT del modelo de
@@ -167,3 +198,10 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
   seguridad); las preguntas de seguimiento deben ser autocontenidas.
 - Fase 3: el umbral de distancia semántica (0,70) y el corte de contexto (8 fragmentos,
   12 000 caracteres) son iniciales; recalibrar con un conjunto de evaluación mayor.
+- Fase 4: la extracción con `qwen3.5-4b` es conservadora (4/9 hechos de referencia) y a veces
+  confunde la relación («concede» o «evalúa» como «aprueba»): todo pasa por revisión humana.
+- Fase 4: la detección de contradicciones es heurística (misma aprobación o responsabilidad
+  atribuida a sujetos distintos por documentos distintos); puede marcar aprobaciones
+  múltiples legítimas, que se resuelven con «Las dos son válidas».
+- Pruebas `-m llm`: un fallo intermitente observado una vez (modelo no determinista y GPU
+  compartida con el servidor); tres ejecuciones seguidas posteriores en verde.

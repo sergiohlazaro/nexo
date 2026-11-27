@@ -14,7 +14,7 @@ Uso individual, local-first, sin dependencias cloud obligatorias.
 
 ## Estado actual
 
-Fase: **3 — Asistente RAG: hecha, evaluada y revisada en el navegador** (27-11-2026). Siguiente: **Fase 4** (actualiza esta línea al cerrar cada fase).
+Fase: **4 — Base de conocimiento: hecha, evaluada y revisada en el navegador** (27-11-2026). Siguiente: **Fase 5** (actualiza esta línea al cerrar cada fase).
 
 ## Decisiones (aprobadas en la Fase 0, 27-11-2026)
 
@@ -68,7 +68,7 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 
 ## Comandos
 
-Verificados el 27-11-2026 (Fases 1–3), desde la raíz del repositorio:
+Verificados el 27-11-2026 (Fases 1–4), desde la raíz del repositorio:
 
 - Entorno: `uv sync` (crea `.venv` con el Python 3.13 del sistema a partir de `uv.lock`)
 - Crear o migrar bases: `uv run nexo db upgrade`
@@ -79,6 +79,7 @@ Verificados el 27-11-2026 (Fases 1–3), desde la raíz del repositorio:
 - Pruebas con modelos reales: `uv run pytest -m llm` (LM Studio en marcha; carga bajo demanda)
 - Rendimiento: `uv run pytest -m perf -s`
 - Evaluación RAG: `uv run python tests/rag_eval/run_eval.py` (escribe `tests/rag_eval/REPORT.md`)
+- Evaluación de extracción: `uv run python tests/rag_eval/knowledge_eval.py` (`KNOWLEDGE_REPORT.md`)
 - Lint y formato: `uv run ruff check src tests` · `uv run ruff format src tests`
 - Desarrollo: siempre `NEXO_DATA_DIR=./var/dev` en `.env`
 

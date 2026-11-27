@@ -44,11 +44,19 @@
           {{ nav_item(none, 'sparkles', 'Asistente IA') }}
         {% endif %}
         <p class="nav__group">Conocimiento</p>
-        {{ nav_item(none, 'compass', 'Explorador', false, 'Fase 4') }}
-        {{ nav_item(none, 'users', 'Personas y equipos', false, 'Fase 4') }}
-        {{ nav_item(none, 'workflow', 'Procesos', false, 'Fase 4') }}
-        {{ nav_item(none, 'list', 'Procedimientos', false, 'Fase 4') }}
-        {{ nav_item(none, 'inbox', 'Pendientes', false, 'Fase 4') }}
+        {% if ws %}
+          {{ nav_item(url_for('knowledge.explorer', ws_uuid=ws.uuid), 'compass', 'Explorador', ep in ('knowledge.explorer', 'knowledge.entity')) }}
+          {{ nav_item(url_for('knowledge.people', ws_uuid=ws.uuid), 'users', 'Personas y equipos', ep == 'knowledge.people') }}
+          {{ nav_item(url_for('knowledge.processes', ws_uuid=ws.uuid), 'workflow', 'Procesos', ep == 'knowledge.processes') }}
+          {{ nav_item(url_for('knowledge.procedures', ws_uuid=ws.uuid), 'list', 'Procedimientos', ep == 'knowledge.procedures') }}
+          {{ nav_item(url_for('knowledge.review', ws_uuid=ws.uuid), 'inbox', 'Pendientes', ep == 'knowledge.review') }}
+        {% else %}
+          {{ nav_item(none, 'compass', 'Explorador') }}
+          {{ nav_item(none, 'users', 'Personas y equipos') }}
+          {{ nav_item(none, 'workflow', 'Procesos') }}
+          {{ nav_item(none, 'list', 'Procedimientos') }}
+          {{ nav_item(none, 'inbox', 'Pendientes') }}
+        {% endif %}
         <p class="nav__group">General</p>
         {{ nav_item(url_for('workspaces.index'), 'folder', 'Espacios de trabajo', ep in ('workspaces.index', 'workspaces.create', 'workspaces.edit', 'workspaces.delete')) }}
         {{ nav_item(url_for('system.settings_page'), 'settings', 'Configuración', ep == 'system.settings_page') }}

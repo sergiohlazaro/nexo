@@ -132,6 +132,17 @@
       {% endif %}
     </section>
 
+    <section class="card">
+      <h2 class="card__title">Conocimiento</h2>
+      <p class="muted">{% if fact_count %}{{ fact_count }} hecho{{ 's' if fact_count != 1 }} con evidencia en este documento.{% else %}Aún no se ha extraído conocimiento de este documento.{% endif %}</p>
+      <div class="form__actions">
+        {% if editable and ai_configured and effective.chunk_count %}
+        <form method="post" action="{{ url_for('documents.extract', ws_uuid=current_ws.uuid, document_id=doc.id) }}">{{ csrf() }}<button class="btn btn--small" type="submit">{{ icon('sparkles') }}Extraer conocimiento</button></form>
+        {% endif %}
+        <a class="btn btn--small btn--ghost" href="{{ url_for('knowledge.review', ws_uuid=current_ws.uuid) }}">Pendientes de revisión</a>
+      </div>
+    </section>
+
     {% if toc %}
     <section class="card">
       <h2 class="card__title">Apartados</h2>

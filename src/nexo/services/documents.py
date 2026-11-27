@@ -289,6 +289,11 @@ def delete_document(handle: WorkspaceHandle, session: Session, document: Documen
         version.chunk_count = 0
     document.deleted_at = utcnow()
     document.tags = []
+    session.flush()
+    # Facts whose only source was this document become obsolete (kept for review).
+    from nexo.knowledge.service import mark_obsolete_for_versions
+
+    mark_obsolete_for_versions(session, version_ids)
     session.commit()
     for version in document.versions:
         storage.remove(handle.files_dir, version.sha256)
@@ -320,3 +325,26 @@ def reindex_semantic(session: Session) -> int:
         queue.enqueue(session, EMBED_DOCUMENT, version_id)
     session.commit()
     return len(version_ids)
+
+
+def request_extraction(session: Session, version_ids: list[int]) -> int:
+    """Queue knowledge extraction for these versions (skips those already queued)."""
+    from nexo.knowledge.extraction import EXTRACT_KNOWLEDGE
+
+    queued = 0
+    for version_id in version_ids:
+        if not queue.pending_for(session, EXTRACT_KNOWLEDGE, version_id):
+            queue.enqueue(session, EXTRACT_KNOWLEDGE, version_id)
+            queued += 1
+    session.commit()
+    return queued
+
+
+def extractable_versions(session: Session) -> list[int]:
+    """Effective version of every live, processed document."""
+    ids = []
+    for doc in list_documents(session):
+        version = doc.effective_version
+        if version is not None and version.chunk_count > 0 and version.superseded_at is None:
+            ids.append(version.id)
+    return ids

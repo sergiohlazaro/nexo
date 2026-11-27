@@ -40,7 +40,9 @@ def search(
     category_id: int | None = None,
     tag: str | None = None,
     include_superseded: bool = False,
+    extra_chunk_ids: list[int] | None = None,
 ) -> HybridResult:
+    """`extra_chunk_ids`: a third ranking (e.g. evidence of verified knowledge)."""
     filters = {"category_id": category_id, "tag": tag, "include_superseded": include_superseded}
     lexical_hits = lexical.search(session, query, limit=CANDIDATES, any_term=any_term, **filters)
     notices: list[str] = []
@@ -71,9 +73,19 @@ def search(
             semantic_hits = lexical.hits_for_chunks(session, neighbours, **filters)[:CANDIDATES]
             mode = "hybrid"
 
-    by_id = {h.chunk_id: h for h in semantic_hits}
+    structured_hits = (
+        lexical.hits_for_chunks(session, extra_chunk_ids, **filters) if extra_chunk_ids else []
+    )
+    by_id = {h.chunk_id: h for h in structured_hits}
+    by_id.update({h.chunk_id: h for h in semantic_hits})
     by_id.update({h.chunk_id: h for h in lexical_hits})  # prefer highlighted snippets
-    fused = fuse([[h.chunk_id for h in lexical_hits], [h.chunk_id for h in semantic_hits]])
+    fused = fuse(
+        [
+            [h.chunk_id for h in lexical_hits],
+            [h.chunk_id for h in semantic_hits],
+            [h.chunk_id for h in structured_hits],
+        ]
+    )
 
     hits: list[SearchHit] = []
     per_document: dict[int, int] = {}

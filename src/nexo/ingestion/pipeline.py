@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from nexo.ai.provider import EmbeddingProvider
@@ -55,15 +55,23 @@ def process_version(handle: WorkspaceHandle, session: Session, version_id: int) 
 
     # Only now that the new version is searchable do older ones stop being current.
     # Historical versions and their chunks are kept (never deleted automatically).
-    session.execute(
-        update(DocumentVersion)
-        .where(
-            DocumentVersion.document_id == version.document_id,
-            DocumentVersion.id < version.id,
-            DocumentVersion.superseded_at.is_(None),
-        )
-        .values(superseded_at=version.processed_at)
+    older = select(DocumentVersion.id).where(
+        DocumentVersion.document_id == version.document_id,
+        DocumentVersion.id < version.id,
+        DocumentVersion.superseded_at.is_(None),
     )
+    superseded_ids = list(session.scalars(older))
+    if superseded_ids:
+        session.execute(
+            update(DocumentVersion)
+            .where(DocumentVersion.id.in_(superseded_ids))
+            .values(superseded_at=version.processed_at)
+        )
+        session.flush()
+        # Knowledge that only came from the old version goes back to review.
+        from nexo.knowledge.service import mark_obsolete_for_versions
+
+        mark_obsolete_for_versions(session, superseded_ids)
 
 
 EMBED_DOCUMENT = "embed_document"

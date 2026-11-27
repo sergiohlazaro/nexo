@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from nexo.ai.provider import AIResponseError, AIUnavailableError, EmbeddingProvider
+from nexo.ai.provider import AIResponseError, AIUnavailableError, EmbeddingProvider, LLMProvider
 from nexo.config import Settings
 from nexo.ingestion.extractors import ExtractionError
 from nexo.ingestion.pipeline import (
@@ -20,6 +20,7 @@ from nexo.ingestion.pipeline import (
     process_version,
 )
 from nexo.jobs import queue
+from nexo.knowledge.extraction import EXTRACT_KNOWLEDGE, extract_version
 from nexo.search.semantic import ModelMismatchError
 from nexo.storage.db import utcnow
 from nexo.storage.global_models import Workspace
@@ -50,11 +51,13 @@ class Worker:
         global_store: GlobalStore,
         workspace_store: WorkspaceStore,
         embedder: EmbeddingProvider | None = None,
+        llm: LLMProvider | None = None,
     ) -> None:
         self.settings = settings
         self.global_store = global_store
         self.workspace_store = workspace_store
         self.embedder = embedder
+        self.llm = llm
 
     def _workspaces(self) -> list[str]:
         with self.global_store.session() as s:
@@ -80,6 +83,8 @@ class Worker:
             self._process(handle, session, job)
         elif job.kind == EMBED_DOCUMENT:
             self._embed(handle, session, job)
+        elif job.kind == EXTRACT_KNOWLEDGE:
+            self._extract(handle, session, job)
         else:
             queue.mark_failed(job, "Tipo de trabajo desconocido.")
             session.commit()
@@ -159,6 +164,47 @@ class Worker:
             exhausted = queue.mark_failed(job, message)
             if version is not None and exhausted:
                 version.status_detail = f"Índice semántico: {message}"
+            session.commit()
+
+    def _defer_for_ai(self, session, job: Job, exc: Exception) -> None:  # type: ignore[no-untyped-def]
+        """The AI being down is not the document's fault: retry later, keep attempts."""
+        session.rollback()
+        job.attempts = max(job.attempts - 1, 0)
+        job.status = "pending"
+        job.lease_until = None
+        job.run_after = utcnow() + AI_RETRY_DELAY
+        job.last_error = str(exc)[:500]
+
+    def _extract(self, handle: WorkspaceHandle, session, job: Job) -> None:  # type: ignore[no-untyped-def]
+        if self.llm is None:
+            job.attempts = job.max_attempts
+            queue.mark_failed(job, "No hay modelo de chat configurado.")
+            session.commit()
+            return
+        version = session.get(DocumentVersion, job.target_id)
+        try:
+            stats = extract_version(session, job.target_id, self.llm)
+            queue.mark_done(job)
+            session.commit()
+            log.info(
+                "job done ws=%s job=%s kind=%s accepted=%s discarded=%s",
+                handle.uuid,
+                job.id,
+                job.kind,
+                stats.accepted,
+                stats.discarded,
+            )
+        except AIUnavailableError as exc:
+            self._defer_for_ai(session, job, exc)
+            if version is not None:
+                version.status_detail = f"Extracción de conocimiento pendiente: {exc}"
+            session.commit()
+        except Exception as exc:
+            session.rollback()
+            self._log_failure(handle, job, exc)
+            exhausted = queue.mark_failed(job, GENERIC_ERROR)
+            if version is not None and exhausted:
+                version.status_detail = "Extracción de conocimiento: error inesperado."
             session.commit()
 
     @staticmethod

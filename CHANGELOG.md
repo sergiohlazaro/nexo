@@ -5,6 +5,23 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Fase 4 — 27-11-2026 — Base de conocimiento
+
+#### Añadido
+
+- Migración `w0004`: entidades, aserciones (sujeto–relación–objeto), evidencias con cita y
+  ubicación (sin claves foráneas, sobreviven a la fuente) y contradicciones.
+- Extracción a petición (por documento o por espacio) con el modelo local y validación en
+  código: vocabulario cerrado, tipos compatibles, nombres y cita presentes en el fragmento;
+  reutilización de entidades con tipo compatible; idempotente; los rechazos no se repiten.
+- Revisión: verificar o rechazar; contradicciones entre documentos para resolver; hechos
+  obsoletos al eliminar o sustituir su única fuente; lagunas (procesos sin responsable,
+  personas sin equipo, herramientas sin responsable).
+- Fichas de entidad con relaciones en ambos sentidos, estado, origen y evidencia; alta manual;
+  Explorador, Personas y equipos, Procesos, Procedimientos y Pendientes en la navegación.
+- El asistente añade las evidencias de hechos verificados sobre entidades nombradas.
+- Evaluación de extracción con el modelo real (`tests/rag_eval/knowledge_eval.py`).
+
 ### Fase 3 — 27-11-2026 — Asistente RAG con citas validadas
 
 #### Añadido

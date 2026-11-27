@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from nexo.ai.provider import AIResponseError, AIUnavailableError, EmbeddingProvider, LLMProvider
+from nexo.knowledge import service as knowledge
 from nexo.rag import citations, context, prompts
 from nexo.search import hybrid
 
@@ -89,7 +90,13 @@ def answer(
             "La búsqueda textual sigue funcionando.",
         )
     retrieved = hybrid.search(
-        session, question, embedder, limit=context.MAX_FRAGMENTS, any_term=True, max_per_document=3
+        session,
+        question,
+        embedder,
+        limit=context.MAX_FRAGMENTS,
+        any_term=True,
+        max_per_document=3,
+        extra_chunk_ids=knowledge.structured_chunk_ids(session, question),
     )
     if not retrieved.hits:
         return Answer(status="no_evidence", message=NO_EVIDENCE, retrieval_mode=retrieved.mode)
