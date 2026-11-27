@@ -86,6 +86,15 @@
     if (status) status.textContent = text;
   });
 
+  // Composer: Enter sends, Shift+Enter adds a new line.
+  document.addEventListener("keydown", function (event) {
+    var el = event.target;
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    if (!el.matches(".composer textarea")) return;
+    event.preventDefault();
+    if (el.value.trim()) el.form.requestSubmit();
+  });
+
   // Auto-submit selects marked with data-autosubmit (workspace selector, filters).
   // data-autosubmit="required" only submits when a value is chosen.
   document.addEventListener("change", function (event) {

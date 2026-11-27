@@ -86,7 +86,7 @@
         </form>
       </header>
 
-      <main class="content" id="contenido" tabindex="-1">
+      <main class="content {% block content_class %}{% endblock %}" id="contenido" tabindex="-1">
         {{ flashes() }}
         {% block content %}{% endblock %}
       </main>

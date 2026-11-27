@@ -1,140 +1,163 @@
 {% extends "base.html" %}
-{% from "components.html" import icon, page_header, csrf %}
+{% from "components.html" import icon, csrf %}
 {% block title %}Asistente · {{ current_ws.name }}{% endblock %}
+{% block content_class %}content--wide{% endblock %}
 
 {% macro location(src) -%}
-{% if src.page %}Página {{ src.page }}{% endif %}{% if src.page and src.section_path %} · {% endif %}{{ src.section_path }}
+{% if src.page %}Pág. {{ src.page }}{% endif %}{% if src.page and src.section_path %} · {% endif %}{{ src.section_path }}
 {%- endmacro %}
 
 {% macro answer(msg, data) %}
 {% set status = data.get('status', msg.status) %}
-{% if data.get('statements') %}
-<ol class="answer">
-  {% for st in data.statements %}
-  <li class="answer__item">
-    <span>{{ st.text }}</span>
-    {% for alias in st.citations %}<a class="cite" href="#src-{{ msg.id }}-{{ alias }}" title="Ver fuente {{ alias }}">{{ alias }}</a>{% endfor %}
-  </li>
-  {% endfor %}
-</ol>
-{% elif data.get('message') or msg.content %}
-<div class="alert {{ 'alert--warning' if status in ('ai_unavailable', 'invalid_response') else 'alert--info' }}">{{ icon('alert' if status in ('ai_unavailable', 'invalid_response') else 'info') }}<span>{{ data.get('message') or msg.content }}</span></div>
-{% endif %}
-
-{% if data.get('unsupported') %}
-<section class="answer-block answer-block--danger">
-  <h3>{{ icon('alert') }}Sin respaldo en los documentos</h3>
-  <p class="hint">El modelo escribió esto sin una cita válida. No lo tomes como un hecho.</p>
-  <ul>{% for text in data.unsupported %}<li>{{ text }}</li>{% endfor %}</ul>
-</section>
-{% endif %}
-
-{% if data.get('not_found') %}
-<section class="answer-block">
-  <h3>{{ icon('inbox') }}Información no disponible</h3>
-  <ul>{% for text in data.not_found %}<li>{{ text }}</li>{% endfor %}</ul>
-</section>
-{% endif %}
-
-{% if data.get('warnings') %}
-<section class="answer-block answer-block--warning">
-  <h3>{{ icon('alert') }}Advertencias</h3>
-  <ul>{% for text in data.warnings %}<li>{{ text }}</li>{% endfor %}</ul>
-</section>
-{% endif %}
-
-{% if data.get('sources') %}
-<section class="sources">
-  <h3>Fuentes</h3>
-  <ol class="sources__list">
-    {% for src in data.sources %}
-    {% set alive = src.chunk_id in live_chunks %}
-    <li class="source" id="src-{{ msg.id }}-{{ src.alias }}">
-      <div class="source__head">
-        <span class="cite cite--static">{{ src.alias }}</span>
-        <strong>{{ src.title }}</strong>
-        <span class="muted">{{ location(src) }}</span>
-        {% if src.superseded %}<span class="badge badge--warning">Versión sustituida</span>{% endif %}
-        {% if src.expired %}<span class="badge badge--warning">Caducado</span>{% endif %}
-        {% if not alive %}<span class="badge badge--danger">Fuente eliminada</span>{% endif %}
-      </div>
-      <p class="source__excerpt">{{ src.excerpt }}</p>
-      {% if alive %}
-      <div class="source__actions">
-        <a class="btn btn--small btn--ghost" href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=src.document_id, version=src.version_id) }}#f{{ src.chunk_id }}">Ver fragmento</a>
-        {% if src.kind == 'pdf' and src.page %}
-        <a class="btn btn--small" href="{{ url_for('documents.original', ws_uuid=current_ws.uuid, document_id=src.document_id, version=src.version_id) }}#page={{ src.page }}" target="_blank" rel="noopener">{{ icon('external') }}Abrir en la página {{ src.page }}</a>
-        {% endif %}
-      </div>
+{% set statements = data.get('statements') or [] %}
+<div class="reply">
+  <span class="reply__avatar" aria-hidden="true">N</span>
+  <div class="reply__body">
+    {% if statements %}
+      {% if statements | length == 1 %}
+      <p class="reply__text">{{ statements[0].text }}{% for alias in statements[0].citations %}<a class="cite" href="#src-{{ msg.id }}-{{ alias }}" title="Ver fuente {{ alias }}">{{ alias }}</a>{% endfor %}</p>
+      {% else %}
+      <ol class="reply__list">
+        {% for st in statements %}
+        <li>{{ st.text }}{% for alias in st.citations %}<a class="cite" href="#src-{{ msg.id }}-{{ alias }}" title="Ver fuente {{ alias }}">{{ alias }}</a>{% endfor %}</li>
+        {% endfor %}
+      </ol>
       {% endif %}
-    </li>
-    {% endfor %}
-  </ol>
-</section>
-{% endif %}
+    {% elif data.get('message') or msg.content %}
+      {% set problem = status in ('ai_unavailable', 'invalid_response') %}
+      <p class="reply__notice{% if problem %} reply__notice--problem{% endif %}">{{ icon('alert' if problem else 'info') }}<span>{{ data.get('message') or msg.content }}</span></p>
+    {% endif %}
 
-<p class="message__meta">
-  {{ msg.created_at | fecha }}{% if msg.model %} · {{ msg.model }}{% endif %}
-  {% if data.get('retrieval_mode') == 'hybrid' %} · búsqueda híbrida{% elif data.get('retrieval_mode') == 'lexical' %} · búsqueda solo textual{% endif %}
-</p>
+    {% if data.get('not_found') %}
+    <div class="note">
+      <p class="note__title">{{ icon('inbox') }}Información no disponible</p>
+      <ul>{% for text in data.not_found %}<li>{{ text }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    {% if data.get('unsupported') %}
+    <div class="note note--danger">
+      <p class="note__title">{{ icon('alert') }}Sin respaldo en los documentos</p>
+      <p class="note__hint">El modelo escribió esto sin una cita válida. No lo tomes como un hecho.</p>
+      <ul>{% for text in data.unsupported %}<li>{{ text }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    {% if data.get('warnings') %}
+    <div class="note note--warning">
+      <p class="note__title">{{ icon('alert') }}Advertencias</p>
+      <ul>{% for text in data.warnings %}<li>{{ text }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    {% if data.get('sources') %}
+    <div class="sources">
+      <p class="sources__title">Fuentes</p>
+      <ul class="sources__list">
+        {% for src in data.sources %}
+        {% set alive = src.chunk_id in live_chunks %}
+        <li class="source" id="src-{{ msg.id }}-{{ src.alias }}">
+          <div class="source__row">
+            <span class="cite cite--static">{{ src.alias }}</span>
+            <span class="source__doc">{{ icon('file') }}<span class="source__name">{{ src.title }}</span></span>
+            <span class="source__loc">{{ location(src) }}</span>
+            {% if src.superseded %}<span class="badge badge--warning">Versión sustituida</span>{% endif %}
+            {% if src.expired %}<span class="badge badge--warning">Caducado</span>{% endif %}
+            {% if not alive %}<span class="badge badge--danger">Fuente eliminada</span>{% endif %}
+            {% if alive %}
+            <span class="source__links">
+              {% if src.kind == 'pdf' and src.page %}
+              <a href="{{ url_for('documents.original', ws_uuid=current_ws.uuid, document_id=src.document_id, version=src.version_id) }}#page={{ src.page }}" target="_blank" rel="noopener">{{ icon('external') }}Abrir página</a>
+              {% endif %}
+              <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=src.document_id, version=src.version_id) }}#f{{ src.chunk_id }}">Ver fragmento</a>
+            </span>
+            {% endif %}
+          </div>
+          <details class="source__excerpt">
+            <summary>Extracto</summary>
+            <blockquote>{{ src.excerpt }}</blockquote>
+          </details>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <p class="reply__meta">
+      {{ msg.created_at | fecha }}{% if msg.model %} · {{ msg.model }}{% endif %}{% if data.get('retrieval_mode') == 'hybrid' %} · búsqueda híbrida{% elif data.get('retrieval_mode') == 'lexical' %} · búsqueda solo textual{% endif %}
+    </p>
+  </div>
+</div>
 {% endmacro %}
 
 {% block content %}
-{{ page_header('Asistente', 'Respuestas basadas solo en los documentos de ' ~ current_ws.name ~ ', con fuentes verificables.') }}
-
-<div class="assistant">
-  <aside class="card conv-list" aria-label="Conversaciones">
-    <a class="btn btn--primary btn--block" href="{{ url_for('assistant.index', ws_uuid=current_ws.uuid) }}">{{ icon('plus') }}Nueva conversación</a>
+<div class="chat">
+  <aside class="chat__sidebar" aria-label="Conversaciones">
+    <a class="btn btn--block" href="{{ url_for('assistant.index', ws_uuid=current_ws.uuid) }}">{{ icon('plus') }}Nueva conversación</a>
     {% if conversations %}
-    <ol class="conv-list__items">
+    <p class="chat__sidebar-title">Recientes</p>
+    <ol class="chat__history">
       {% for c in conversations %}
-      <li><a class="conv-list__link{% if conversation and c.id == conversation.id %} is-active{% endif %}" href="{{ url_for('assistant.show', ws_uuid=current_ws.uuid, conversation_id=c.id) }}">
-        <span class="conv-list__title">{{ c.title }}</span>
-        <span class="table__sub">{{ c.updated_at | fecha }}</span>
+      <li><a class="chat__history-link{% if conversation and c.id == conversation.id %} is-active{% endif %}" href="{{ url_for('assistant.show', ws_uuid=current_ws.uuid, conversation_id=c.id) }}" title="{{ c.title }}">
+        <span class="chat__history-title">{{ c.title }}</span>
+        <span class="chat__history-date">{{ c.updated_at | fecha }}</span>
       </a></li>
       {% endfor %}
     </ol>
     {% else %}
-    <p class="hint">Aún no hay conversaciones en este espacio.</p>
+    <p class="hint">Aún no hay conversaciones.</p>
     {% endif %}
   </aside>
 
-  <section class="thread">
-    {% if not ai_configured %}
-    <div class="alert alert--warning">{{ icon('alert') }}<span>No hay modelo de chat configurado (NEXO_LLM_CHAT_MODEL). El asistente no puede responder; la búsqueda textual sigue disponible.</span></div>
-    {% endif %}
-
-    {% if conversation %}
-    <div class="thread__head">
-      <h2 class="thread__title">{{ conversation.title }}</h2>
-      <form method="post" action="{{ url_for('assistant.delete', ws_uuid=current_ws.uuid, conversation_id=conversation.id) }}" data-confirm="¿Eliminar esta conversación y su historial?">{{ csrf() }}<button class="btn btn--small btn--ghost btn--danger" type="submit">{{ icon('trash') }}Eliminar</button></form>
-    </div>
-    {% for msg in messages %}
-    <article class="message message--{{ msg.role }}" id="m{{ msg.id }}">
-      {% if msg.role == 'user' %}
-      <p class="message__question">{{ msg.content }}</p>
-      {% else %}
-      {{ answer(msg, payloads.get(msg.id, {})) }}
+  <section class="chat__main">
+    <header class="chat__bar">
+      <div class="chat__bar-text">
+        <h1 class="chat__heading">{{ conversation.title if conversation else 'Asistente' }}</h1>
+        <p class="chat__sub">{{ current_ws.name }} · respuestas solo con sus documentos</p>
+      </div>
+      {% if conversation %}
+      <form method="post" action="{{ url_for('assistant.delete', ws_uuid=current_ws.uuid, conversation_id=conversation.id) }}" data-confirm="¿Eliminar esta conversación y su historial?">{{ csrf() }}<button class="btn btn--icon btn--ghost btn--danger" type="submit" aria-label="Eliminar conversación" title="Eliminar conversación">{{ icon('trash') }}</button></form>
       {% endif %}
-    </article>
-    {% endfor %}
-    {% else %}
-    <div class="card empty">
-      {{ icon('sparkles', 'empty__icon') }}
-      <p>Pregunta sobre los documentos de este espacio. Cada afirmación de la respuesta enlaza con su fuente; si no hay documentación suficiente, NEXO lo dirá.</p>
-      <p class="hint">Ejemplos: «¿Quién aprueba una excepción de seguridad?» · «Explícame cómo se solicita acceso a una aplicación».</p>
-    </div>
+    </header>
+
+    {% if not ai_configured %}
+    <p class="reply__notice reply__notice--problem">{{ icon('alert') }}<span>No hay modelo de chat configurado (NEXO_LLM_CHAT_MODEL). El asistente no puede responder; la búsqueda textual sigue disponible.</span></p>
     {% endif %}
 
-    <form class="ask card" method="post" action="{{ url_for('assistant.ask', ws_uuid=current_ws.uuid) }}" data-busy="Buscando evidencias y redactando la respuesta… puede tardar hasta un minuto.">
+    <div class="chat__thread">
+      {% if conversation %}
+        {% for msg in messages %}
+        <article class="turn turn--{{ msg.role }}" id="m{{ msg.id }}">
+          {% if msg.role == 'user' %}
+          <p class="question">{{ msg.content }}</p>
+          {% else %}
+          {{ answer(msg, payloads.get(msg.id, {})) }}
+          {% endif %}
+        </article>
+        {% endfor %}
+      {% else %}
+      <div class="welcome">
+        <span class="welcome__mark" aria-hidden="true">{{ icon('sparkles') }}</span>
+        <p class="welcome__title">¿Qué necesitas saber?</p>
+        <p class="welcome__text">NEXO responde solo con los documentos de este espacio y enlaza cada afirmación con su fuente. Si no hay documentación suficiente, te lo dirá.</p>
+        <ul class="welcome__examples">
+          <li>¿Quién aprueba una excepción de seguridad?</li>
+          <li>Explícame cómo se solicita acceso a una aplicación.</li>
+          <li>¿Qué diferencia hay entre dos equipos?</li>
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+
+    <form class="composer" method="post" action="{{ url_for('assistant.ask', ws_uuid=current_ws.uuid) }}" data-busy="Buscando evidencias y redactando la respuesta…">
       {{ csrf() }}
       {% if conversation %}<input type="hidden" name="conversation_id" value="{{ conversation.id }}">{% endif %}
-      <label class="visually-hidden" for="question">Pregunta</label>
-      <textarea id="question" name="question" rows="3" maxlength="2000" required placeholder="Escribe tu pregunta…"{% if not conversation %} autofocus{% endif %}></textarea>
-      <div class="ask__bar">
-        <span class="hint ask__busy" data-busy-text aria-live="polite"></span>
-        <button class="btn btn--primary" type="submit"{% if not ai_configured %} disabled{% endif %}>{{ icon('sparkles') }}Preguntar</button>
+      <div class="composer__box">
+        <label class="visually-hidden" for="question">Pregunta</label>
+        <textarea id="question" name="question" rows="2" maxlength="2000" required placeholder="Pregunta sobre los documentos de este espacio…"{% if not conversation %} autofocus{% endif %}></textarea>
+        <button class="btn btn--primary btn--icon composer__send" type="submit" aria-label="Preguntar" title="Preguntar"{% if not ai_configured %} disabled{% endif %}>{{ icon('send') }}</button>
       </div>
+      <p class="composer__hint" data-busy-text aria-live="polite">Las respuestas pueden tardar entre 10 y 30 segundos.</p>
     </form>
   </section>
 </div>
