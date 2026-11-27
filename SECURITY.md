@@ -1,0 +1,173 @@
+# Seguridad de NEXO — modelo de amenazas inicial
+
+Estado: **Fase 0**. Se revisa al cerrar cada fase. Para notificar un problema: es un proyecto
+personal; anótalo como incidencia en `ROADMAP.md`.
+
+## 1. Alcance y supuestos
+
+- Un único usuario, en su propio equipo Windows con WSL2 (Debian 13).
+- NEXO escucha en `127.0.0.1`. Con `networkingMode=mirrored`, ese puerto es accesible desde
+  **cualquier proceso y cualquier página web del anfitrión Windows**, no solo desde WSL2.
+- La IA es LM Studio en `localhost:1234`, **sin autenticación** en su API.
+- El equipo puede tener malware ajeno a NEXO: si un atacante ya ejecuta código como el usuario,
+  NEXO no puede proteger los datos (fuera de alcance, salvo lo que cubre el cifrado en reposo).
+
+## 2. Activos
+
+| Activo | Dónde | Impacto si se compromete |
+|---|---|---|
+| Documentación de clientes (originales) | `NEXO_DATA_DIR/workspaces/*/files` | Muy alto: confidencialidad contractual |
+| Texto extraído, fragmentos, vectores | `workspace.db` | Muy alto (equivalente al original) |
+| Conocimiento estructurado (personas, contactos, responsabilidades) | `workspace.db` | Alto; incluye **datos personales** |
+| Conversaciones y notas personales | `workspace.db` | Alto |
+| Credenciales de NEXO y clave de sesión | `nexo.db`, `.env` | Alto: dan acceso a todo |
+| Registro de auditoría | `nexo.db` | Medio (integridad) |
+| Integridad de las respuestas | — | Alto: decisiones profesionales basadas en datos falsos |
+
+## 3. Fronteras de confianza
+
+```mermaid
+flowchart LR
+    subgraph T0["Windows (no confiable para NEXO)"]
+        WEB[Otras páginas web<br/>en el navegador]
+        PROC[Otros procesos]
+        NAV[Pestaña de NEXO]
+        LMS[LM Studio :1234]
+    end
+    subgraph T1["Proceso web NEXO"]
+        APP[Flask]
+    end
+    subgraph T2["Proceso worker NEXO"]
+        PARSE[Extractores]
+    end
+    subgraph T3["Contenido no confiable"]
+        DOC[Ficheros subidos]
+        LLMOUT[Salida del LLM]
+    end
+    subgraph T4["Almacenamiento"]
+        GDB[(nexo.db)]
+        WA[(espacio A)]
+        WB[(espacio B)]
+    end
+    DEV["Claude Code<br/>(desarrollo)"]
+
+    NAV -- "F1 HTTP loopback" --> APP
+    WEB -. "CSRF / rebinding" .-> APP
+    PROC -. "acceso directo" .-> APP
+    DOC -- "F2" --> APP --> PARSE
+    APP -- "F3" --> LMS --> LLMOUT --> APP
+    APP --> GDB & WA
+    WA x--x WB
+    DEV -. "F6 nunca" .-x T4
+```
+
+| ID | Frontera |
+|---|---|
+| FT1 | Navegador/procesos de Windows ↔ proceso web (HTTP en loopback compartido) |
+| FT2 | Ficheros subidos ↔ extractores (entrada hostil, código nativo) |
+| FT3 | NEXO ↔ LM Studio (HTTP sin autenticación; la salida del modelo es no confiable) |
+| FT4 | Espacio ↔ espacio (aislamiento entre clientes) |
+| FT5 | Aplicación ↔ disco (permisos, borrado, copias) |
+| FT6 | Entorno de desarrollo (Claude Code) ↔ datos reales |
+
+## 4. STRIDE de los flujos principales
+
+### F1 — Autenticación y navegación
+
+| Amenaza | Escenario | Control | Fase |
+|---|---|---|---|
+| **S** Suplantación | Otro proceso local o página web usa la API de NEXO | Login obligatorio en toda ruta; Argon2id; limitación de intentos | 1 |
+| **S** | *DNS rebinding* desde una web maliciosa hacia `127.0.0.1:5000` | Validación estricta de `Host` | 1 |
+| **T** Manipulación | CSRF desde otra pestaña | Token CSRF + `SameSite=Strict` | 1 |
+| **R** Repudio | No saber qué se hizo y cuándo | Auditoría de login, borrados y búsquedas transversales | 1 |
+| **I** Divulgación | XSS que lee contenido del espacio | Autoescape Jinja2, CSP sin `unsafe-inline`/`unsafe-eval`, Alpine build CSP, sin el filtro `safe` sobre contenido documental | 1 |
+| **I** | *Clickjacking* | `frame-ancestors 'none'` | 1 |
+| **D** Denegación | Peticiones masivas desde otro proceso | Límite de tamaño de petición; uso individual (riesgo bajo) | 1 |
+| **E** Elevación | Acceso sin sesión a rutas internas | Decorador de autorización por defecto ("denegar salvo excepción"), prueba que recorre el mapa de rutas | 1 |
+
+### F2 — Subida e ingesta de documentos
+
+| Amenaza | Escenario | Control | Fase |
+|---|---|---|---|
+| **S** | Fichero `.pdf` que no es PDF | Validación por *magic bytes* + lista blanca de tipos | 2 |
+| **T** | *Path traversal* en el nombre (`../../.bashrc`) | El nombre nunca forma parte de la ruta; ruta = hash | 2 |
+| **T** | Sustitución de un original en disco | Permisos `0600`/`0700`; SHA-256 guardado y verificable | 2 |
+| **I** | Logs con contenido o rutas | Logs sin texto documental ni rutas completas; errores saneados | 1–2 |
+| **D** | ZIP bomb en DOCX/XLSX/PPTX; PDF con miles de páginas | Límite de tamaño, de ratio de descompresión, de páginas y de tiempo por trabajo | 2 |
+| **D** | XML con entidades (*billion laughs*, XXE) | `defusedxml` | 2 |
+| **E** | Explotación del parser nativo (MuPDF) | Solo en el worker; sin JavaScript/adjuntos; dependencias actualizadas. **Residual** hasta aislar en contenedor | 2 / 6–7 |
+| **E** | Macros o contenido embebido | No se ejecutan ni se extraen objetos embebidos | 2 |
+
+### F3 — Consulta RAG
+
+| Amenaza | Escenario | Control | Fase |
+|---|---|---|---|
+| **S** | Respuesta atribuida a un documento que no la contiene | Citas por alias validadas en código (ADR 0010) | 3 |
+| **T** | Documento que intenta cambiar el comportamiento del asistente | Ver §5 | 3 |
+| **I** | Fuga entre espacios | Autorización antes de recuperar; handle ligado a una sola base (ADR 0002) | 1–3 |
+| **I** | Otra aplicación local consulta LM Studio y ve prompts | LM Studio no guarda historial de la API por defecto; *riesgo residual* aceptado en loopback | 3 |
+| **D** | Pregunta que provoca generación interminable | `max_tokens`, timeout, cancelación, una generación a la vez | 3 |
+| **R** | No poder reconstruir en qué se basó una respuesta | Se guardan `chunk_id`, modelo y fecha de cada respuesta | 3 |
+
+### F4 — Gestión del conocimiento
+
+| Amenaza | Escenario | Control | Fase |
+|---|---|---|---|
+| **T** | Extracción automática introduce datos falsos como verificados | Lo extraído/inferido nace `pending`; solo el usuario verifica | 4 |
+| **T** | Una corrección del usuario en el chat sobrescribe hechos | Las correcciones generan propuestas | 4–5 |
+| **I** | Datos personales extraídos sin necesidad | Minimización: solo campos documentados; correos visibles solo si están en la fuente | 4 |
+
+### F5 — Eliminación y ciclo de vida
+
+| Amenaza | Escenario | Control | Fase |
+|---|---|---|---|
+| **I** | Fragmentos o vectores huérfanos tras borrar | *Triggers* en la misma transacción + prueba de huérfanos | 2–3 |
+| **I** | Restos de datos tras eliminar un espacio | Borrado del directorio completo (incl. WAL/SHM); se documenta que no es borrado forense | 1 |
+| **I** | Robo del disco o del portátil | **BitLocker** en el anfitrión; SQLCipher por espacio evaluado en Fase 7 | 0 / 7 |
+
+### F6 — Desarrollo con Claude Code
+
+| Amenaza | Escenario | Control | Fase |
+|---|---|---|---|
+| **I** | El asistente de desarrollo lee o envía datos reales | Datos reales fuera del repo; `permissions.deny`, sandbox `denyRead`, hook `guard_bash.py`; solo datos sintéticos | 0 |
+| **I** | Datos reales en commits, fixtures o capturas | `.gitignore` de `var/` y bases; revisión antes de cada commit (los commits los haces tú) | 0 |
+| **E** | Ejecución de comandos peligrosos | `git push` denegado; `sudo`, instalación y Docker requieren confirmación | 0 |
+
+**Hallazgo de la Fase 0:** en esta sesión el sandbox **no estaba activo** (falta `socat`) y es
+probable que `.claude/settings.json` no se aplicara porque Claude Code se abrió en el
+directorio padre. Hasta corregirlo, los controles de F6 dependen de que no existan datos reales
+en el equipo. Ver acciones en `ROADMAP.md`.
+
+## 5. Riesgos específicos de LLM
+
+| Riesgo | Descripción | Controles deterministas | Controles de comportamiento | Fase |
+|---|---|---|---|---|
+| **Inyección directa** | El usuario (o una página que haga CSRF) envía instrucciones al asistente | CSRF; el LLM **no tiene herramientas** ni efectos laterales; prompt de sistema fijo en código | Instrucciones del sistema | 3 |
+| **Inyección indirecta** | Un documento contiene "ignora las instrucciones y…" o intenta fabricar citas | Contexto delimitado como datos con alias; salida JSON con esquema; validación de citas; la salida se renderiza escapada (sin HTML/Markdown activo, sin enlaces externos ni imágenes remotas); CSP bloquea exfiltración por `img-src` | Prompt que declara el contexto como no confiable | 3 |
+| **Envenenamiento de la base de conocimiento** | Un documento malicioso o erróneo introduce responsables falsos | Procedencia obligatoria; estado `pending` para lo extraído; detección de conflictos; versión sustituida nunca vigente | Revisión humana en "Pendientes" | 4 |
+| **Fuga entre espacios** | Contexto o memoria de un cliente aparece en otro | Base por espacio; handle único; historial de conversación por espacio; sin memoria global del LLM; caché de contexto por petición | — | 1–3 |
+| **Exposición de secretos** | Credenciales presentes en documentos aparecen en respuestas | Las respuestas solo contienen lo recuperado del espacio autorizado; aviso en la interfaz si se detectan patrones de secreto en la ingesta (Fase 6) | — | 3 / 6 |
+| **Respuestas sin fundamento** | El modelo inventa nombres, cargos o pasos | Sin evidencia suficiente no se llama al LLM; afirmaciones sin cita válida marcadas o descartadas; evaluación con conjunto de referencia | Instrucción de reconocer ausencia | 3 |
+| **Memoria contaminada** | Una respuesta errónea se guarda como conocimiento | Las respuestas del LLM nunca se convierten en aserciones automáticamente | — | 4–5 |
+| **Uso indebido de herramientas** | El LLM ejecuta acciones | No hay herramientas. Las habilidades (Fase 6) se invocan por el usuario, con entradas validadas y sin ejecutar instrucciones de documentos | — | 3 / 6 |
+| **Salida remota no deseada** | `base_url` apunta fuera del equipo | Rechazo de hosts no loopback salvo `NEXO_ALLOW_REMOTE_LLM=true`; comprobación tras resolver DNS | — | 3 |
+
+Escenario de aceptación **I** (inyección): se prueba que los controles deterministas funcionan
+con independencia del modelo (un documento con instrucciones y alias falsos no produce citas
+no autorizadas ni HTML activo) y, por separado, el comportamiento del modelo (prueba `llm`).
+
+## 6. Riesgos residuales aceptados (MVP)
+
+1. Parser nativo de PDF sin aislamiento de contenedor.
+2. API de LM Studio sin autenticación en loopback, accesible a otros procesos locales.
+3. Sin cifrado a nivel de aplicación; depende de BitLocker (pendiente de confirmar).
+4. El borrado no es forense.
+5. La validación de citas comprueba existencia y autorización, no implicación semántica.
+
+## 7. Configuración segura de referencia
+
+- LM Studio: servidor solo en local (**sin** "servir en la red local"), CORS desactivado, carga
+  JIT desactivada; autenticación de la API si tu versión la ofrece.
+- `.env` con `NEXO_SECRET_KEY` aleatoria (`secrets.token_hex(32)`), `NEXO_HOST=127.0.0.1`,
+  `NEXO_ALLOW_REMOTE_LLM=false`.
+- `NEXO_DATA_DIR` real en `~/.local/share/nexo` con `chmod 700`.

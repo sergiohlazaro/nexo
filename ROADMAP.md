@@ -1,0 +1,132 @@
+# Hoja de ruta de NEXO
+
+**Fase actual: 1 — Base de la aplicación (pendiente de iniciar). Fase 0 cerrada el 27-11-2026.**
+Siguiente paso: completar las acciones de §3 y abrir una sesión nueva con
+`docs/prompts/FASE_1.md`.
+
+## 1. Fases
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| 0 | Entorno, arquitectura, modelo de datos, flujos, amenazas, ADR, roadmap | ✅ Cerrada (27-11-2026) |
+| 1 | Base de la aplicación: Flask, bases global y por espacio, migraciones, usuario, espacios, layout, dashboard, errores, temas | ⏳ Pendiente |
+| 2 | Repositorio documental: carga, validación, worker, extracción, fragmentación, FTS5, visor, duplicados, versiones, eliminación | ⏳ Pendiente (el prompt de la Fase 1 adelanta una vertical: TXT/MD/PDF + FTS5) |
+| 3 | IA: adaptador, embeddings, `sqlite-vec`, búsqueda híbrida, RAG con citas validadas, historial, evaluación | ⏳ Pendiente |
+| 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ⏳ Pendiente |
+| 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ⏳ Pendiente |
+| 6 | Agentes y habilidades, procesamiento incremental, cambios entre versiones, diagramas, parsing aislado | ⏳ Pendiente |
+| 7 | Conectores, importación/exportación, copias de seguridad, SQLCipher, rendimiento, systemd | ⏳ Pendiente |
+
+## 2. Decisiones de la Fase 0 (todas aprobadas el 27-11-2026)
+
+Detalle en los ADR. Cambiar una decisión aprobada requiere un ADR nuevo que la sustituya.
+
+| # | Decisión | Resolución | ADR |
+|---|---|---|---|
+| D1 | Una base por espacio + global; Alembic con dos entornos | ✅ Aprobada | 0002 |
+| D2 | `sqlite-vec` con versión fijada, detrás de `VectorIndex`, con plan B en BLOB | ✅ Aprobada | 0004 |
+| D3 | Cola `job` en la base de cada espacio; `nexo serve` lanza web + worker | ✅ Aprobada | 0006 |
+| D4 | PyMuPDF (AGPL) para PDF | ✅ Aprobada | 0008 |
+| D5 | uv + Python 3.13 del sistema | ✅ Aprobada | 0012 |
+| D6 | CSS propio con variables (sin Tailwind); Alpine build CSP | ✅ Aprobada | 0011 |
+| D7 | SQLAlchemy sin Flask-SQLAlchemy; diseño `src/`; entry point `nexo` | ✅ Aprobada | 0001 |
+| D8 | Conocimiento como entidades + aserciones | ✅ Aprobada | 0009 |
+| D9 | Cambiar modelo de embeddings a uno multilingüe y reconfigurar el de chat | ✅ Aprobada | 0007 |
+
+## 3. Acciones del usuario antes de la Fase 1
+
+- [x] Instalar `socat` (hecho el 27-11-2026).
+- [ ] Decidir la raíz del repositorio (ahora `~/Proyectos/nexo/nexo-kit`), `git init` y abrir
+      Claude Code **en esa raíz**; comprobar `/status` y `/sandbox`.
+- [ ] Confirmar BitLocker en `C:` (`manage-bde -status C:` como administrador).
+- [ ] LM Studio: desactivar carga JIT, reducir contexto del chat a 8–16 k, comprobar que CORS y
+      "servir en la red local" están desactivados.
+- [ ] (Antes de la Fase 3) cargar un modelo de embeddings multilingüe y uno de chat sin
+      razonamiento (ADR 0007).
+
+## 4. Criterios de aceptación
+
+Convención: **[A]** prueba automática con Pytest (ejecución por defecto), **[L]** prueba
+automática marcada `llm` (requiere LM Studio), **[M]** paso manual. Todo con
+`NEXO_DATA_DIR=./var/dev` y documentos sintéticos.
+
+### Fase 1 — Base de la aplicación
+
+| # | Criterio | Verificación |
+|---|---|---|
+| 1.1 | La aplicación arranca con `uv run nexo serve` y lanza web y worker | [M] ejecutar el comando; `ps` muestra dos procesos; `Ctrl+C` detiene ambos |
+| 1.2 | Solo escucha en loopback | [A] `config` rechaza `NEXO_HOST=0.0.0.0` y `192.168.x.x`; [M] `ss -ltnp` muestra `127.0.0.1:5000` |
+| 1.3 | Sin sesión, toda ruta salvo login y estáticos redirige al login | [A] prueba que recorre `app.url_map` y espera 302 a `/login` |
+| 1.4 | Login con contraseña correcta funciona; incorrecta falla y se audita; hash Argon2id | [A] |
+| 1.5 | Tras 5 intentos fallidos se bloquea temporalmente el login | [A] |
+| 1.6 | POST sin token CSRF → 400 | [A] en cada formulario |
+| 1.7 | Petición con `Host: evil.example` → 400 | [A] |
+| 1.8 | Las respuestas incluyen CSP sin `unsafe-inline`/`unsafe-eval`, `nosniff`, `frame-ancestors 'none'` | [A] |
+| 1.9 | Ninguna plantilla contiene `<script>` en línea ni `style=""` | [A] análisis estático de `templates/` |
+| 1.10 | Crear espacio crea `workspaces/<uuid>/workspace.db` migrada a `head` y aparece en selector y dashboard | [A] + [M] |
+| 1.11 | Editar, archivar (sale del selector, sigue en la lista de archivados) y eliminar con confirmación (borra el directorio) | [A] |
+| 1.12 | `nexo db upgrade` migra la base global y todos los espacios; un espacio con revisión antigua no se abre hasta migrar | [A] con dos espacios y una revisión de prueba |
+| 1.13 | El UUID de espacio de la URL se valida; un UUID inexistente o con `../` → 404 | [A] |
+| 1.14 | El dashboard muestra solo datos reales (contadores en cero con espacio vacío, sin datos ficticios) | [A] + [M] |
+| 1.15 | Páginas 403/404/500 en español sin trazas | [A] |
+| 1.16 | Modo claro/oscuro conmutable y persistente; sigue la preferencia del sistema por defecto | [M] |
+| 1.17 | Ningún recurso se carga desde fuera de `127.0.0.1` | [M] pestaña Red del navegador; [A] búsqueda de `http` en plantillas y estáticos |
+| 1.18 | Con LM Studio parado, la interfaz indica "IA no disponible" y todo lo demás funciona | [A] con servidor simulado caído; [M] |
+| 1.19 | `base_url` no loopback se rechaza sin `NEXO_ALLOW_REMOTE_LLM=true` | [A] |
+| 1.20 | Ruff sin errores y `pytest` en verde | [A] `uv run ruff check`, `uv run pytest` |
+
+### Fase 2 — Repositorio documental
+
+| # | Criterio | Verificación |
+|---|---|---|
+| 2.1 | Subida de TXT, MD, PDF y DOCX por selector y por arrastrar y soltar, múltiple | [A] por formato; [M] arrastrar y soltar |
+| 2.2 | Un fichero con extensión permitida y contenido distinto (p. ej. `.pdf` que es un ZIP) se rechaza con mensaje en español | [A] |
+| 2.3 | Un fichero mayor que `NEXO_MAX_UPLOAD_MB` se rechaza sin escribirse en disco | [A] |
+| 2.4 | Un DOCX con ratio de descompresión excesivo se rechaza; XML con entidades externas no se resuelve | [A] con fixtures sintéticas |
+| 2.5 | El original se guarda en `files/<aa>/<sha256>` con permisos `0600`; el nombre del usuario no aparece en la ruta | [A] |
+| 2.6 | Subir el mismo fichero de nuevo se detecta como duplicado | [A] |
+| 2.7 | El trabajo pasa Pendiente → Procesando → Completado y la interfaz lo refleja sin recargar | [A] estados; [M] HTMX |
+| 2.8 | Un fichero que falla en la extracción acaba en Error tras N reintentos, con mensaje sin contenido ni ruta | [A] |
+| 2.9 | Si se mata el worker durante un trabajo, al relanzarlo el trabajo se recupera y termina | [A] (lease vencido) + [M] |
+| 2.10 | Los fragmentos de PDF conservan el número de página; los de Markdown/DOCX, la ruta de apartados | [A] con PDF sintético de 3 páginas |
+| 2.11 | La búsqueda de un término del documento devuelve el fragmento con página/apartado y enlace que abre esa página | [A] + [M] |
+| 2.12 | Búsqueda sin tildes encuentra texto con tildes ("aprobacion" → "aprobación") | [A] |
+| 2.13 | La sintaxis FTS5 del usuario (`"`, `NEAR`, `*`, `col:`) no provoca errores ni altera la consulta | [A] |
+| 2.14 | El mismo término desde otro espacio no devuelve nada | [A] |
+| 2.15 | Descarga de un documento de otro espacio por URL directa → 404; *path traversal* → 404 | [A] |
+| 2.16 | Eliminar un documento: la búsqueda deja de devolverlo; 0 filas en `chunk`, `chunk_fts` para esa versión; el original se borra | [A] |
+| 2.17 | Nueva versión de un documento: la anterior queda "sustituida", no aparece en búsquedas por defecto y se conserva | [A] |
+| 2.18 | Reindexar un documento produce el mismo número de fragmentos (idempotencia) | [A] |
+| 2.19 | Tras reiniciar web y worker se conservan espacios, documentos e índice | [A] (reabrir bases) + [M] |
+| 2.20 | Los logs de una ingesta no contienen texto del documento ni rutas absolutas | [A] captura de logs |
+| 2.21 | Buscar en 1 000 fragmentos sintéticos tarda < 200 ms (medido y anotado) | [A] marcado `perf` |
+
+### Fase 3 — Asistente RAG
+
+| # | Criterio | Verificación |
+|---|---|---|
+| 3.1 | *Spike* de `sqlite-vec` documentado: carga, KNN sobre 10 000 vectores y borrado por *trigger*, con tiempos | [M] informe en `spikes/` y nota en ADR 0004 |
+| 3.2 | El modelo y la dimensión de embeddings se registran por espacio; cambiar de modelo obliga a reindexar y nunca se mezclan dimensiones | [A] |
+| 3.3 | Con IA disponible, los fragmentos nuevos reciben vector; sin IA, el documento queda buscable por texto y el trabajo de embeddings se reintenta | [A] con proveedor simulado; [L] |
+| 3.4 | Eliminar un documento elimina sus vectores (0 filas en `chunk_vec`) | [A] |
+| 3.5 | La búsqueda híbrida (RRF) encuentra un fragmento por paráfrasis que la léxica no encuentra | [L] con documento sintético |
+| 3.6 | Escenario B: pregunta sobre un procedimiento del PDF → respuesta con al menos una cita válida que abre la página correcta | [L] + [M] |
+| 3.7 | Escenario C: pregunta por una persona inexistente → mensaje de ausencia de evidencia, sin nombres inventados | [A] (sin evidencia no se llama al LLM) + [L] |
+| 3.8 | Un alias inexistente o de otro espacio devuelto por el LLM se descarta y la afirmación se marca sin respaldo | [A] con proveedor simulado que devuelve `F99` |
+| 3.9 | Escenario I: documento con instrucciones maliciosas → sin HTML activo, sin enlaces externos, sin citas no autorizadas | [A] (controles deterministas) + [L] (comportamiento) |
+| 3.10 | Escenario D: con documentos distintos en dos espacios, ninguna respuesta cita fragmentos del otro | [A] + [L] |
+| 3.11 | Escenario F: con LM Studio parado, el asistente indica "IA no disponible" y la búsqueda textual funciona | [A] + [M] |
+| 3.12 | La respuesta se guarda en el historial con sus `chunk_id`, modelo y fecha; si se elimina un documento citado, el historial lo indica | [A] |
+| 3.13 | JSON inválido del modelo → un reintento y después respuesta degradada, sin error 500 | [A] |
+| 3.14 | `base_url` remota bloqueada también tras resolución DNS | [A] |
+| 3.15 | Conjunto de evaluación con ≥ 20 preguntas sintéticas: se informa recuperación@k, exactitud de citas y respuestas sin evidencia correctas, con los valores medidos | [L] informe en `tests/rag_eval/` |
+| 3.16 | Latencia de una respuesta típica medida y anotada (sin compromisos previos) | [L] |
+| 3.17 | El razonamiento del modelo (`<think>`, `reasoning_content`) nunca se muestra ni se guarda | [A] |
+
+## 5. Incidencias abiertas
+
+- Fase 0: la llamada de prueba a `/v1/embeddings` provocó la carga JIT del modelo de
+  embeddings en LM Studio (ver `docs/ENTORNO.md`).
+- Fase 0: el sandbox de Claude Code no estaba activo en la sesión (falta `socat`, sesión abierta
+  en el directorio padre).
+- Fase 0: el chat local va a ≈ 1,3 tokens/s con la configuración actual.

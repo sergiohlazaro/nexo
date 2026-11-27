@@ -1,0 +1,33 @@
+# Entorno
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Configuración local y secretos
+.env
+.env.local
+instance/
+.claude/settings.local.json
+
+# Datos de NEXO (nunca en el repositorio, ni siquiera los sintéticos generados)
+var/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+
+# Recursos compilados
+app/static/dist/
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
