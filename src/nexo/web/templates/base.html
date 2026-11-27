@@ -7,14 +7,14 @@
   <meta name="color-scheme" content="light dark">
   <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
   <title>{% block title %}NEXO{% endblock %} · NEXO</title>
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
-  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='vendor/htmx.min.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='vendor/alpine-csp.min.js') }}" defer></script>
+  <link rel="icon" type="image/svg+xml" href="{{ asset('img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ asset('css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/base.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/components.css') }}">
+  <script src="{{ asset('js/theme.js') }}"></script>
+  <script src="{{ asset('js/app.js') }}" defer></script>
+  <script src="{{ asset('vendor/htmx.min.js') }}" defer></script>
+  <script src="{{ asset('vendor/alpine-csp.min.js') }}" defer></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -34,17 +34,17 @@
           {{ nav_item(url_for('documents.index', ws_uuid=ws.uuid), 'file', 'Documentos', ep and ep.startswith('documents.')) }}
           {{ nav_item(url_for('search.index', ws_uuid=ws.uuid), 'search', 'Buscar', ep == 'search.index') }}
         {% else %}
-          {{ nav_item(none, 'home', 'Inicio', false, 'Elige un espacio') }}
-          {{ nav_item(none, 'file', 'Documentos', false, 'Elige un espacio') }}
-          {{ nav_item(none, 'search', 'Buscar', false, 'Elige un espacio') }}
+          {{ nav_item(none, 'home', 'Inicio') }}
+          {{ nav_item(none, 'file', 'Documentos') }}
+          {{ nav_item(none, 'search', 'Buscar') }}
         {% endif %}
         {{ nav_item(none, 'sparkles', 'Asistente IA', false, 'Fase 3') }}
         <p class="nav__group">Conocimiento</p>
         {{ nav_item(none, 'compass', 'Explorador', false, 'Fase 4') }}
         {{ nav_item(none, 'users', 'Personas y equipos', false, 'Fase 4') }}
         {{ nav_item(none, 'workflow', 'Procesos', false, 'Fase 4') }}
-        {{ nav_item(none, 'list', 'Procedimientos y tareas', false, 'Fase 4') }}
-        {{ nav_item(none, 'inbox', 'Pendientes de revisión', false, 'Fase 4') }}
+        {{ nav_item(none, 'list', 'Procedimientos', false, 'Fase 4') }}
+        {{ nav_item(none, 'inbox', 'Pendientes', false, 'Fase 4') }}
         <p class="nav__group">General</p>
         {{ nav_item(url_for('workspaces.index'), 'folder', 'Espacios de trabajo', ep in ('workspaces.index', 'workspaces.create', 'workspaces.edit', 'workspaces.delete')) }}
         {{ nav_item(url_for('system.settings_page'), 'settings', 'Configuración', ep == 'system.settings_page') }}

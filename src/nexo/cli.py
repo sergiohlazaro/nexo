@@ -120,7 +120,12 @@ def user() -> None:
 @user.command("create", help="Crea un usuario local (la contraseña se pide sin eco).")
 @click.option("--username", prompt="Usuario")
 @click.password_option(prompt="Contraseña", confirmation_prompt="Repite la contraseña")
-def user_create(username: str, password: str) -> None:
+@click.option(
+    "--allow-weak-password",
+    is_flag=True,
+    help="Admite contraseñas de menos de 12 caracteres (queda registrado en la auditoría).",
+)
+def user_create(username: str, password: str, allow_weak_password: bool) -> None:
     from nexo import open_stores
     from nexo.services.auth import UserError, create_user
 
@@ -128,7 +133,7 @@ def user_create(username: str, password: str) -> None:
     ctx = open_stores(settings)
     try:
         with ctx.global_store.session() as session:
-            create_user(session, username, password)
+            create_user(session, username, password, allow_weak_password=allow_weak_password)
             session.commit()
     except UserError as exc:
         raise click.ClickException(str(exc)) from exc

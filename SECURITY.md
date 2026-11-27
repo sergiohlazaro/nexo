@@ -163,6 +163,19 @@ no autorizadas ni HTML activo) y, por separado, el comportamiento del modelo (pr
 3. Sin cifrado a nivel de aplicación; depende de BitLocker (pendiente de confirmar).
 4. El borrado no es forense.
 5. La validación de citas comprueba existencia y autorización, no implicación semántica.
+6. **Contraseña corta por decisión del propietario** (27-11-2026): `nexo user create
+   --allow-weak-password` admite contraseñas de menos de 12 caracteres para la cuenta de
+   administración y pruebas. Queda registrado en la auditoría (`weak_password`). Mitigación:
+   NEXO solo escucha en loopback y bloquea el acceso tras 5 intentos fallidos durante 5
+   minutos. Riesgo: cualquier proceso o página web de Windows puede probar contraseñas
+   contra `127.0.0.1`; una contraseña corta reduce mucho el esfuerzo. Recomendado usar una
+   de 12 caracteres o más antes de cargar datos reales.
+7. **Asistentes del navegador** (detectado en la revisión del 27-11-2026): el visor de PDF de
+   Edge muestra «Pregúntale a Copilot», que enviaría el contenido del documento a servicios
+   en la nube de Microsoft. NEXO no puede impedirlo. Control: no usar Copilot ni otros
+   asistentes del navegador con documentos de clientes y desactivarlo en Edge
+   (Configuración → Copilot y barra lateral), o abrir NEXO en un perfil del navegador sin
+   asistentes.
 
 ## 7. Configuración segura de referencia
 

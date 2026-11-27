@@ -17,7 +17,7 @@
       <dt>Tamaño</dt><dd>{{ version.size_bytes | filesize }}</dd>
       {% if version.page_count %}<dt>Páginas</dt><dd>{{ version.page_count }}</dd>{% endif %}
       <dt>Fragmentos</dt><dd>{{ version.chunk_count }}</dd>
-      <dt>Incorporado</dt><dd>{{ version.created_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</dd>
+      <dt>Incorporado</dt><dd>{{ version.created_at | fecha }}</dd>
       <dt>SHA-256</dt><dd><code class="hash">{{ version.sha256 }}</code></dd>
     </dl>
   </section>

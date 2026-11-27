@@ -70,7 +70,7 @@ worker. Si LM Studio no está en marcha, NEXO funciona en modo documental.
 | `uv run nexo serve` | Web + worker (uso normal) |
 | `uv run nexo web` / `uv run nexo worker` | Cada proceso por separado (depuración) |
 | `uv run nexo db upgrade` | Crea o migra la base global y todos los espacios (con copia previa) |
-| `uv run nexo user create` | Crea un usuario local (contraseña de 12 caracteres o más) |
+| `uv run nexo user create` | Crea un usuario local (contraseña de 12 caracteres o más; `--allow-weak-password` admite una más corta, queda auditado) |
 | `uv run pytest` | Pruebas (sin las que necesitan LM Studio) |
 | `uv run ruff check src tests` | Lint |
 

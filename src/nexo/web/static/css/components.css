@@ -21,7 +21,9 @@
 .btn--small { height: 30px; padding: 0 var(--space-3); font-size: var(--text-xs); }
 .btn--icon { width: 36px; padding: 0; }
 .btn--block { width: 100%; }
-form:has(> .btn) { display: inline; }
+/* Small action forms (archive, delete, logout…) have no class and sit inline next to
+   other buttons. Layout forms (.form, .search-bar, .search-inline…) keep their layout. */
+form:not([class]):has(> .btn) { display: inline; }
 
 /* ---- Cards ------------------------------------------------------------- */
 .card {
@@ -105,6 +107,7 @@ input:focus, select:focus, textarea:focus {
 }
 textarea { resize: vertical; }
 .form__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.form__submit { margin-top: var(--space-2); }
 .link { color: var(--accent); cursor: pointer; text-decoration: underline; }
 
 .ws-select { position: relative; display: flex; align-items: center; min-width: 0; }

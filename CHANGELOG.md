@@ -5,6 +5,20 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Ajustes tras la revisión de la interfaz — 27-11-2026
+
+- `nexo user create --allow-weak-password`: admite contraseñas cortas por decisión explícita
+  del propietario; se registra en la auditoría (riesgo anotado en `SECURITY.md`).
+- Login: se quita la pista de creación de usuario y se separa el botón «Entrar».
+- Corregido: los formularios con botón directo (login) perdían el espaciado por una regla CSS
+  pensada para formularios de acción en línea.
+- Los ficheros estáticos se enlazan con su fecha de modificación (`?v=`) para que el
+  navegador no use versiones antiguas.
+- Corregido: el botón de búsqueda del inicio bajaba de línea (misma regla CSS).
+- Las fechas se guardan en UTC y se muestran en hora local (filtro `fecha`).
+- Barra lateral algo más ancha, sin cortes de línea ni la etiqueta repetida «Elige un espacio».
+- `SECURITY.md`: riesgo de los asistentes del navegador (Copilot en el visor de PDF de Edge).
+
 ### Fase 1 — 27-11-2026 — Base de la aplicación y primera vertical documental
 
 #### Añadido

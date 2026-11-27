@@ -2,11 +2,29 @@
 
 from __future__ import annotations
 
-from flask import Flask
+from pathlib import Path
+
+from flask import Flask, url_for
 
 
 def register(app: Flask) -> None:
     from nexo.web import auth, documents, errors, search, security, system, workspaces
+
+    static_root = Path(app.static_folder or "")
+
+    @app.template_global()
+    def asset(filename: str) -> str:
+        """Static URL with the file's modification time, so browsers never keep an
+        outdated stylesheet or script after a change."""
+        try:
+            version = int((static_root / filename).stat().st_mtime)
+        except OSError:
+            version = 0
+        return url_for("static", filename=filename, v=version)
+
+    from nexo.web.formatting import local_datetime
+
+    app.add_template_filter(local_datetime, "fecha")
 
     security.init_app(app)
     errors.init_app(app)

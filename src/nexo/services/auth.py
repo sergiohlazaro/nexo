@@ -29,18 +29,28 @@ class UserError(ValueError):
     pass
 
 
-def create_user(session: Session, username: str, password: str) -> User:
+def create_user(
+    session: Session, username: str, password: str, *, allow_weak_password: bool = False
+) -> User:
+    """Create a local user. `allow_weak_password` skips the minimum length (only from
+    the CLI, explicitly requested by the owner); the exception is audited."""
     username = username.strip()
     if not username or len(username) > 64:
         raise UserError("El nombre de usuario debe tener entre 1 y 64 caracteres.")
-    if len(password) < MIN_PASSWORD_LENGTH:
+    if not password:
+        raise UserError("La contraseña no puede estar vacía.")
+    weak = len(password) < MIN_PASSWORD_LENGTH
+    if weak and not allow_weak_password:
         raise UserError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres.")
     if session.scalar(select(User).where(User.username == username)):
         raise UserError("Ya existe un usuario con ese nombre.")
     user = User(username=username, password_hash=_hasher.hash(password))
     session.add(user)
     session.flush()
-    audit.record(session, "user_create", user_id=user.id)
+    if weak:
+        audit.record(session, "user_create", user_id=user.id, weak_password=True)
+    else:
+        audit.record(session, "user_create", user_id=user.id)
     return user
 
 

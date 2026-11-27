@@ -75,6 +75,7 @@ mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 3px; 
 }
 .nav__item:hover { background: var(--surface-hover); color: var(--text); text-decoration: none; }
 .nav__item.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav__item > span:not(.nav__soon) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .nav__item.is-disabled { opacity: 0.55; cursor: default; }
 .nav__item.is-disabled:hover { background: none; color: var(--text-muted); }
 .nav__soon {

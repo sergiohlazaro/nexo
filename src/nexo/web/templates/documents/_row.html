@@ -2,7 +2,7 @@
 <tr id="doc-{{ doc.id }}"{% if is_running(version.status) %} hx-get="{{ url_for('documents.row', ws_uuid=current_ws.uuid, document_id=doc.id) }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   <td>
     <a class="doc-link" href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=doc.id) }}">{{ icon('file') }}<span>{{ doc.title }}</span></a>
-    <span class="table__sub">{{ version.created_at.strftime('%d/%m/%Y %H:%M') }}</span>
+    <span class="table__sub">{{ version.created_at | fecha }}</span>
   </td>
   <td>{{ version.kind | kind_label }}</td>
   <td>{{ version.size_bytes | filesize }}</td>

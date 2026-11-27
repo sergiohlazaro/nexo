@@ -1,5 +1,5 @@
 {% macro icon(name, cls="") -%}
-<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#{{ name }}"></use></svg>
+<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="{{ asset('img/icons.svg') }}#{{ name }}"></use></svg>
 {%- endmacro %}
 
 {% macro nav_item(href, icon_name, label, active=false, soon=none) -%}

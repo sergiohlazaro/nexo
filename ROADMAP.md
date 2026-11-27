@@ -1,8 +1,7 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 1 — implementada el 27-11-2026, pendiente de tu revisión manual** (criterios
-1.16 y la parte visual de 1.17, ver §4.1). Siguiente paso: revisión en el navegador y resto
-de la Fase 2 (DOCX, versiones, categorías, etiquetas, visor).
+**Fase actual: 1 — implementada y revisada en el navegador el 27-11-2026** (ver §4.1).
+Siguiente paso: resto de la Fase 2 (DOCX, versiones, categorías, etiquetas, visor).
 
 ## 1. Fases
 
@@ -131,8 +130,8 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 | Fase 1 | Estado |
 |---|---|
 | 1.1–1.15, 1.18–1.20 | ✅ Cubiertos por pruebas automáticas (1.1 y 1.2 también comprobados a mano: `ss` muestra solo `127.0.0.1`) |
-| 1.16 Modo claro/oscuro | ⏳ Implementado; **pendiente de comprobar en el navegador** |
-| 1.17 Sin recursos externos | ✅ Automático en plantillas y CSS; ⏳ falta mirar la pestaña Red del navegador |
+| 1.16 Modo claro/oscuro | ✅ Comprobado en Edge el 27-11-2026 (y persistente) |
+| 1.17 Sin recursos externos | ✅ Automático en plantillas y CSS; la pestaña Red no se ha revisado a mano |
 
 | Fase 2 (vertical) | Estado |
 |---|---|
@@ -148,7 +147,9 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 - Fase 0: el sandbox de Claude Code no estaba activo en la sesión (falta `socat`, sesión abierta
   en el directorio padre).
 - Fase 0: el chat local va a ≈ 1,3 tokens/s con la configuración actual.
-- Fase 1: no se pudo revisar la interfaz en el navegador (extensión de Chrome no conectada).
+- Revisión de la interfaz (27-11-2026, Edge): corregidos el espaciado del login y de la
+  búsqueda del inicio, las horas en UTC y la barra lateral. Pendiente: arrastrar y soltar
+  probado a mano, y resaltar coincidencias en el título del apartado en la búsqueda.
 - Fase 1: `.claude/settings.json` sigue sin `uv run pytest` / `uv run ruff` en `allow`
   (cambio de permisos bloqueado para el asistente; hazlo tú).
 - Fase 1: durante la prueba real LM Studio dejó de responder en `localhost:1234`; NEXO lo
