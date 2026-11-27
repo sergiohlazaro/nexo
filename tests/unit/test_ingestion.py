@@ -88,6 +88,12 @@ def test_markdown_headings_inside_code_fences_are_not_sections(tmp_path):
     assert [u.section_path for u in result.units] == ["Uno"]
 
 
+def test_control_characters_are_removed_from_extracted_text(tmp_path):
+    data = "# Título\x02 raro\n\nTexto\x03 con\x07 control\ty tab.\n".encode()
+    result = extract("markdown", write(tmp_path, "a", data))
+    assert result.units == [Unit(None, "Título raro", "Texto con control\ty tab.")]
+
+
 def test_text_extraction(tmp_path):
     result = extract("text", write(tmp_path, "a", "Línea con tilde.\n".encode()))
     assert result.units == [Unit(page=None, section_path="", text="Línea con tilde.")]

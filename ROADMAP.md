@@ -136,7 +136,7 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 | Fase 2 (vertical) | Estado |
 |---|---|
 | 2.2, 2.3, 2.5–2.16, 2.18, 2.19 | ✅ Cubiertos por pruebas automáticas (formatos TXT/MD/PDF) |
-| 2.1 | 🟡 TXT/MD/PDF y selección múltiple probados; DOCX pendiente; arrastrar y soltar pendiente de prueba manual |
+| 2.1 | 🟡 TXT/MD/PDF, selección múltiple y arrastrar y soltar (probado a mano en Edge el 27-11-2026); DOCX pendiente |
 | 2.20 | ✅ Comprobado a mano (el log de la prueba real no contiene texto de los documentos); falta prueba automática |
 | 2.4, 2.17, 2.21 | ⏳ Pendientes (DOCX, versiones, medición de rendimiento) |
 
@@ -148,8 +148,8 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
   en el directorio padre).
 - Fase 0: el chat local va a ≈ 1,3 tokens/s con la configuración actual.
 - Revisión de la interfaz (27-11-2026, Edge): corregidos el espaciado del login y de la
-  búsqueda del inicio, las horas en UTC y la barra lateral. Pendiente: arrastrar y soltar
-  probado a mano, y resaltar coincidencias en el título del apartado en la búsqueda.
+  búsqueda del inicio, las horas en UTC y la barra lateral. Arrastrar y soltar comprobado y
+  coincidencias resaltadas también en el título del apartado.
 - Fase 1: `.claude/settings.json` sigue sin `uv run pytest` / `uv run ruff` en `allow`
   (cambio de permisos bloqueado para el asistente; hazlo tú).
 - Fase 1: durante la prueba real LM Studio dejó de responder en `localhost:1234`; NEXO lo

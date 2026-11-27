@@ -7,13 +7,17 @@ sections come from its outline (bookmarks); Markdown sections from its headings.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import pymupdf
 from markdown_it import MarkdownIt
 
 MAX_PDF_PAGES = 2000
+# C0 control characters except tab, newline and carriage return. They carry no meaning in
+# text and some are used internally as highlight markers by the search.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 class ExtractionError(Exception):
@@ -37,6 +41,17 @@ class ExtractedDocument:
 
 
 def extract(kind: str, path: Path) -> ExtractedDocument:
+    result = _extract_raw(kind, path)
+    units = []
+    for unit in result.units:
+        text = _CONTROL.sub("", unit.text).strip()
+        if text:
+            units.append(replace(unit, text=text, section_path=_CONTROL.sub("", unit.section_path)))
+    result.units = units
+    return result
+
+
+def _extract_raw(kind: str, path: Path) -> ExtractedDocument:
     if kind == "pdf":
         return _extract_pdf(path)
     text = path.read_bytes().decode("utf-8-sig")

@@ -10,7 +10,7 @@
         <a class="result__title" href="{{ detail_url }}#f{{ hit.chunk_id }}">{{ icon('file') }}{{ hit.title }}</a>
         <span class="result__loc">
           {% if hit.page %}<span class="badge badge--muted">Página {{ hit.page }}</span>{% endif %}
-          {% if hit.section_path %}<span class="badge badge--muted">{{ hit.section_path }}</span>{% endif %}
+          {% if hit.section_path %}<span class="badge badge--muted result__section">{{ hit.section_html }}</span>{% endif %}
         </span>
       </div>
       <p class="result__snippet">{{ hit.snippet }}</p>

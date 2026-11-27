@@ -34,6 +34,7 @@ class SearchHit:
     kind: str
     page: int | None
     section_path: str
+    section_html: Markup  # section path with matched terms highlighted (escaped)
     snippet: Markup
 
 
@@ -51,7 +52,8 @@ def search(session: Session, raw_query: str, limit: int = 20) -> list[SearchHit]
             """
             SELECT c.id AS chunk_id, d.id AS document_id, d.title, v.kind,
                    c.page, c.section_path,
-                   snippet(chunk_fts, 0, :hl_open, :hl_close, '…', 32) AS snippet
+                   snippet(chunk_fts, 0, :hl_open, :hl_close, '…', 32) AS snippet,
+                   highlight(chunk_fts, 1, :hl_open, :hl_close) AS section_hl
               FROM chunk_fts
               JOIN chunk c ON c.id = chunk_fts.rowid
               JOIN document_version v ON v.id = c.version_id
@@ -71,6 +73,7 @@ def search(session: Session, raw_query: str, limit: int = 20) -> list[SearchHit]
             kind=r.kind,
             page=r.page,
             section_path=r.section_path,
+            section_html=_highlight(r.section_hl or ""),
             snippet=_highlight(r.snippet),
         )
         for r in rows

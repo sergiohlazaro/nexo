@@ -103,6 +103,25 @@ def test_markdown_results_link_to_section(app, client, markdown_bytes):
     assert f'id="f{match.group(2)}"' in detail
 
 
+def test_match_in_section_title_is_highlighted(app, client, markdown_bytes):
+    ws = create_workspace(client)
+    upload(client, ws, "revision.md", markdown_bytes)
+    run_worker(app)
+    html = client.get(f"/w/{ws}/buscar?q=aprobacion").get_data(as_text=True)
+    # The term only appears in the heading "Aprobación", not in the paragraph text.
+    assert "&gt; <mark>Aprobación</mark>" in html
+
+
+def test_section_title_is_escaped_when_highlighted(app, client):
+    ws = create_workspace(client)
+    data = "# Política <b>interna</b>\n\nTexto del apartado.\n".encode()
+    upload(client, ws, "html.md", data)
+    run_worker(app)
+    html = client.get(f"/w/{ws}/buscar?q=interna").get_data(as_text=True)
+    assert "&lt;b&gt;<mark>interna</mark>&lt;/b&gt;" in html
+    assert "<b>interna</b>" not in html
+
+
 def test_fts_syntax_in_query_does_not_error(app, client, pdf_bytes):
     ws = create_workspace(client)
     upload(client, ws, "a.pdf", pdf_bytes)

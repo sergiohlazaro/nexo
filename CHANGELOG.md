@@ -5,6 +5,14 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Búsqueda y extracción — 27-11-2026
+
+- La búsqueda resalta también las coincidencias en el título del apartado (FTS5
+  `highlight()`), con el texto escapado.
+- La extracción elimina los caracteres de control (salvo tabulador y saltos de línea), que
+  además se usan internamente como marcas de resaltado.
+- Arrastrar y soltar comprobado a mano en Edge.
+
 ### Ajustes tras la revisión de la interfaz — 27-11-2026
 
 - `nexo user create --allow-weak-password`: admite contraseñas cortas por decisión explícita
