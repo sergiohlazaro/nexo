@@ -6,8 +6,10 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from nexo.ai.provider import EmbeddingProvider
+from nexo.config import Settings
 from nexo.ingestion.chunking import chunk_units
 from nexo.ingestion.extractors import extract
+from nexo.ingestion.sandbox import run_extraction
 from nexo.ingestion.storage import original_path
 from nexo.search import semantic
 from nexo.storage.db import utcnow
@@ -22,7 +24,9 @@ from nexo.storage.workspace_models import (
 PROCESS_DOCUMENT = "process_document"
 
 
-def process_version(handle: WorkspaceHandle, session: Session, version_id: int) -> None:
+def process_version(
+    handle: WorkspaceHandle, session: Session, version_id: int, settings: Settings | None = None
+) -> None:
     """Idempotent: re-running replaces the chunks of the version in one transaction.
 
     Raises ExtractionError (or any exception) on failure; the caller handles retries.
@@ -31,11 +35,18 @@ def process_version(handle: WorkspaceHandle, session: Session, version_id: int) 
     if version is None or version.document.deleted_at is not None:
         return  # deleted while queued: nothing to do
     path = original_path(handle.files_dir, version.sha256)
-    extracted = extract(version.kind, path)
+    extracted = (
+        run_extraction(version.kind, path, settings)
+        if settings is not None
+        else extract(version.kind, path)
+    )
     chunks = chunk_units(extracted.units)
 
+    # Incremental: keep the vectors of unchanged text before the old chunks (and, through
+    # the trigger, their vectors) are deleted.
+    previous_vectors = semantic.vectors_by_text(session, version.id)
     session.execute(delete(Chunk).where(Chunk.version_id == version.id))
-    session.add_all(
+    new_chunks = [
         Chunk(
             version_id=version.id,
             ordinal=c.ordinal,
@@ -46,6 +57,12 @@ def process_version(handle: WorkspaceHandle, session: Session, version_id: int) 
             char_end=c.char_end,
         )
         for c in chunks
+    ]
+    session.add_all(new_chunks)
+    session.flush()
+    semantic.store_blobs(
+        session,
+        [(c.id, previous_vectors[c.text]) for c in new_chunks if c.text in previous_vectors],
     )
     version.chunk_count = len(chunks)
     version.page_count = extracted.page_count
@@ -68,9 +85,11 @@ def process_version(handle: WorkspaceHandle, session: Session, version_id: int) 
             .values(superseded_at=version.processed_at)
         )
         session.flush()
-        # Knowledge that only came from the old version goes back to review.
-        from nexo.knowledge.service import mark_obsolete_for_versions
+        # Facts and guide steps whose quote is still in the new version follow it; only
+        # what really changed goes back to review as obsolete.
+        from nexo.knowledge.service import mark_obsolete_for_versions, relink_to_version
 
+        relink_to_version(session, superseded_ids, version, new_chunks)
         mark_obsolete_for_versions(session, superseded_ids)
 
 
@@ -92,7 +111,7 @@ def embed_version(session: Session, version_id: int, embedder: EmbeddingProvider
             f"El índice semántico de este espacio usa «{info.model}» y el modelo configurado "
             f"es «{embedder.model}». Reindexa el espacio para cambiar de modelo."
         )
-    chunks = semantic.chunks_without_vectors(session, version_id)
+    chunks = semantic.reuse_identical(session, semantic.chunks_without_vectors(session, version_id))
     if chunks:
         vectors = embedder.embed([c.text for c in chunks])
         semantic.ensure_index(session, embedder.model, len(vectors[0]))

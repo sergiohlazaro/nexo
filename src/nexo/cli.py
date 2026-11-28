@@ -1,4 +1,4 @@
-"""Command line: `nexo serve | web | worker | db upgrade | user create`."""
+"""Command line: `nexo serve | web | worker | db upgrade | user create | sandbox-check`."""
 
 from __future__ import annotations
 
@@ -80,6 +80,29 @@ def worker() -> None:
         ).run_forever(stop)
     finally:
         ctx.close()
+
+
+@main.command("sandbox-check", help="Comprueba el aislamiento del análisis de documentos.")
+def sandbox_check() -> None:
+    from nexo.ingestion import sandbox
+    from nexo.ingestion.extractors import ExtractionError
+
+    settings = _settings()
+    try:
+        report = sandbox.check(settings)
+    except ExtractionError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"Modo: {settings.parser_sandbox}")
+    if not report["isolated"] and "reason" in report:
+        click.echo(f"Sin aislamiento: {report['reason']}.")
+    else:
+        click.echo(f"Red: {report['network']}")
+        click.echo(f"Escritura en el código: {report['write']}")
+        click.echo(f"Directorio de datos: {report['data_dir']}")
+        click.echo(f"Límites: {settings.parser_memory_mb} MB, {settings.parser_timeout_s} s")
+    if not report["isolated"]:
+        raise SystemExit(1)
+    click.echo("Aislamiento correcto.")
 
 
 @main.group(help="Base de datos.")

@@ -96,7 +96,7 @@ class Worker:
             version.status_detail = ""
             session.commit()
         try:
-            process_version(handle, session, job.target_id)
+            process_version(handle, session, job.target_id, self.settings)
             if (
                 self.embedder is not None
                 and version is not None

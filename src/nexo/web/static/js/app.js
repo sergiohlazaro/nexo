@@ -65,6 +65,48 @@
     }
   });
 
+  // Collapsible sidebar groups, remembered per browser. The group holding the current
+  // page always stays open.
+  var NAV_KEY = "nexo-nav-collapsed";
+  function collapsedGroups() {
+    try {
+      return JSON.parse(window.localStorage.getItem(NAV_KEY) || "[]");
+    } catch (e) {
+      return [];
+    }
+  }
+  function setCollapsed(section, collapsed) {
+    section.classList.toggle("is-collapsed", collapsed);
+    var button = section.querySelector("[data-nav-toggle]");
+    if (button) button.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var stored = collapsedGroups();
+    document.querySelectorAll("[data-nav-section]").forEach(function (section) {
+      var key = section.getAttribute("data-nav-section");
+      if (stored.indexOf(key) !== -1 && !section.querySelector(".is-active")) {
+        setCollapsed(section, true);
+      }
+    });
+  });
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-nav-toggle]");
+    if (!button) return;
+    var section = button.closest("[data-nav-section]");
+    var collapsed = !section.classList.contains("is-collapsed");
+    setCollapsed(section, collapsed);
+    var key = section.getAttribute("data-nav-section");
+    var stored = collapsedGroups().filter(function (k) {
+      return k !== key;
+    });
+    if (collapsed) stored.push(key);
+    try {
+      window.localStorage.setItem(NAV_KEY, JSON.stringify(stored));
+    } catch (e) {
+      /* not persisted */
+    }
+  });
+
   // Confirmation for destructive forms: <form data-confirm="¿Seguro?">.
   document.addEventListener("submit", function (event) {
     var message = event.target.getAttribute("data-confirm");

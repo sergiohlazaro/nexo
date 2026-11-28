@@ -54,6 +54,11 @@ class Settings:
     # loaded instead of loading it.
     llm_autoload: bool = False
     llm_ttl_s: int = 600
+    # Document parsing isolation with bubblewrap (ADR 0015): "auto" isolates when bwrap is
+    # available, "required" refuses to parse without it, "off" parses in-process.
+    parser_sandbox: str = "auto"
+    parser_timeout_s: int = 120
+    parser_memory_mb: int = 1024
     testing: bool = False
     extra_allowed_hosts: tuple[str, ...] = field(default_factory=tuple)
 
@@ -69,6 +74,13 @@ class Settings:
             raise ConfigError(
                 "NEXO_SECRET_KEY no es válida. Genera una con: "
                 'python -c "import secrets; print(secrets.token_hex(32))"'
+            )
+        if self.parser_sandbox not in {"auto", "required", "off"}:
+            raise ConfigError("NEXO_PARSER_SANDBOX debe ser auto, required u off.")
+        if self.parser_timeout_s <= 0 or self.parser_memory_mb < 128:
+            raise ConfigError(
+                "NEXO_PARSER_TIMEOUT_S debe ser mayor que cero y NEXO_PARSER_MEMORY_MB, "
+                "al menos 128."
             )
         if self.max_upload_mb <= 0:
             raise ConfigError("NEXO_MAX_UPLOAD_MB debe ser mayor que cero.")
@@ -119,9 +131,11 @@ def load_settings(env_file: str | os.PathLike[str] | None = ".env") -> Settings:
         port = int(env.get("NEXO_PORT", "5000"))
         max_upload_mb = int(env.get("NEXO_MAX_UPLOAD_MB", "50"))
         timeout = float(env.get("NEXO_LLM_TIMEOUT_S", "120"))
+        parser_timeout = int(env.get("NEXO_PARSER_TIMEOUT_S", "120"))
+        parser_memory = int(env.get("NEXO_PARSER_MEMORY_MB", "1024"))
     except ValueError as exc:
         raise ConfigError(
-            "NEXO_PORT, NEXO_MAX_UPLOAD_MB y NEXO_LLM_TIMEOUT_S deben ser números."
+            "NEXO_PORT, NEXO_MAX_UPLOAD_MB, NEXO_LLM_TIMEOUT_S y NEXO_PARSER_* deben ser números."
         ) from exc
     data_dir = Path(env.get("NEXO_DATA_DIR", "~/.local/share/nexo")).expanduser().resolve()
     return Settings(
@@ -137,6 +151,9 @@ def load_settings(env_file: str | os.PathLike[str] | None = ".env") -> Settings:
         allow_remote_llm=_as_bool(env.get("NEXO_ALLOW_REMOTE_LLM")),
         llm_autoload=_as_bool(env.get("NEXO_LLM_AUTOLOAD")),
         llm_ttl_s=int(env.get("NEXO_LLM_TTL_S", "600") or 600),
+        parser_sandbox=env.get("NEXO_PARSER_SANDBOX", "auto").strip().lower(),
+        parser_timeout_s=parser_timeout,
+        parser_memory_mb=parser_memory,
     )
 
 

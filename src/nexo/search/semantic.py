@@ -127,3 +127,50 @@ def vector_count(session: Session) -> int:
     if index_info(session) is None:
         return 0
     return int(session.execute(text("SELECT count(*) FROM chunk_vec")).scalar_one())
+
+
+# --- Incremental processing (Phase 6) ---------------------------------------------------
+
+
+def vectors_by_text(session: Session, version_id: int) -> dict[str, bytes]:
+    """Vectors of a version's chunks keyed by their text (to survive reprocessing)."""
+    if index_info(session) is None:
+        return {}
+    rows = session.execute(
+        text(
+            "SELECT c.text, v.embedding FROM chunk c JOIN chunk_vec v ON v.rowid = c.id "
+            "WHERE c.version_id = :v"
+        ),
+        {"v": version_id},
+    ).all()
+    return {r[0]: bytes(r[1]) for r in rows}
+
+
+def store_blobs(session: Session, pairs: list[tuple[int, bytes]]) -> None:
+    for chunk_id, blob in pairs:
+        session.execute(text("DELETE FROM chunk_vec WHERE rowid = :id"), {"id": chunk_id})
+        session.execute(
+            text("INSERT INTO chunk_vec(rowid, embedding) VALUES (:id, :v)"),
+            {"id": chunk_id, "v": blob},
+        )
+
+
+def reuse_identical(session: Session, chunks: list[Chunk]) -> list[Chunk]:
+    """Copy the vector of any indexed chunk with identical text (e.g. the previous
+    version). Returns the chunks that still need embedding."""
+    if index_info(session) is None or not chunks:
+        return chunks
+    remaining = []
+    for chunk in chunks:
+        blob = session.execute(
+            text(
+                "SELECT v.embedding FROM chunk c JOIN chunk_vec v ON v.rowid = c.id "
+                "WHERE c.text = :t AND c.id != :id LIMIT 1"
+            ),
+            {"t": chunk.text, "id": chunk.id},
+        ).scalar()
+        if blob is None:
+            remaining.append(chunk)
+        else:
+            store_blobs(session, [(chunk.id, bytes(blob))])
+    return remaining

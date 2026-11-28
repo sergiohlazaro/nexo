@@ -1,6 +1,7 @@
 # ADR 0013 — Docker fuera del MVP
 
-- Estado: **aceptado** (aprobado el 27-11-2026, Fase 0)
+- Estado: **aceptado** (aprobado el 27-11-2026, Fase 0). El aislamiento del análisis se
+  resolvió con bubblewrap en la Fase 6: ver ADR 0015.
 - Fecha: 27-11-2026
 
 ## Contexto

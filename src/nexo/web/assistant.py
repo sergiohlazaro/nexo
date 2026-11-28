@@ -27,6 +27,15 @@ def _render(db, conversation):  # type: ignore[no-untyped-def]
         messages=messages,
         payloads=payloads,
         live_chunks=conversations.live_chunk_ids(db, cited),
+        superseded_versions=conversations.superseded_version_ids(
+            db,
+            {
+                s["version_id"]
+                for p in payloads.values()
+                for s in p.get("sources", [])
+                if isinstance(s, dict) and isinstance(s.get("version_id"), int)
+            },
+        ),
         ai_configured=ctx.llm is not None,
         chat_model=ctx.llm.chat_model if ctx.llm is not None else "",
         is_favorite=bool(conversation)

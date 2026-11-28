@@ -138,3 +138,16 @@ def delete(session: Session, conversation: Conversation) -> None:
     personal.forget_target(session, "conversation", conversation.id)
     session.delete(conversation)
     session.commit()
+
+
+def superseded_version_ids(session: Session, version_ids: set[int]) -> set[int]:
+    """Cited versions that have since been replaced by a newer one."""
+    if not version_ids:
+        return set()
+    return set(
+        session.scalars(
+            select(DocumentVersion.id).where(
+                DocumentVersion.id.in_(version_ids), DocumentVersion.superseded_at.isnot(None)
+            )
+        )
+    )

@@ -14,7 +14,7 @@ Uso individual, local-first, sin dependencias cloud obligatorias.
 
 ## Estado actual
 
-Fase: **5 — Productividad diaria: hecha y revisada en el navegador** (28-11-2026). Siguiente: **Fase 6** (actualiza esta línea al cerrar cada fase).
+Fase: **6 — Habilidades y automatización controlada: hecha y revisada en el navegador** (28-11-2026). Siguiente: **Fase 7** (actualiza esta línea al cerrar cada fase).
 
 ## Decisiones (aprobadas en la Fase 0, 27-11-2026)
 
@@ -37,7 +37,7 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 | Citas | El LLM cita **alias por petición** (`F1…Fn`); el código valida contra el mapa de fragmentos recuperados y autorizados | 🔄 | 0010 |
 | Dependencias | **uv** + `uv.lock`, Python 3.13 del sistema (`requires-python >= 3.12`) | 🔄 | 0012 |
 | Autenticación | Usuario local por CLI, Argon2id, sesión `SameSite=Strict`, CSRF, CSP estricta | ✅ | 0014 |
-| Docker | No se usa en el MVP. Reservado para worker de parsing aislado | ✅ | 0013 |
+| Docker | No se usa en el MVP. El análisis aislado usa **bubblewrap** (sin red, solo lectura, límites) | 🔄 | 0013, 0015 |
 
 ## Reglas de seguridad (no negociables)
 
@@ -68,11 +68,12 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 
 ## Comandos
 
-Verificados el 27-11-2026 (Fases 1–5), desde la raíz del repositorio:
+Verificados el 28-11-2026 (Fases 1–6), desde la raíz del repositorio:
 
 - Entorno: `uv sync` (crea `.venv` con el Python 3.13 del sistema a partir de `uv.lock`)
 - Crear o migrar bases: `uv run nexo db upgrade`
 - Crear usuario: `uv run nexo user create`
+- Comprobar el aislamiento del análisis: `uv run nexo sandbox-check`
 - Arranque web + worker: `uv run nexo serve` (solo `127.0.0.1`; `Ctrl+C` detiene ambos)
 - Solo web / solo worker (depuración): `uv run nexo web` · `uv run nexo worker`
 - Pruebas: `uv run pytest` (excluye `llm` y `perf`)

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header %}
+{% block title %}{{ skill.name if skill else record.skill }} · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{% call page_header(skill.name if skill else record.skill, record.target) %}
+  <a class="btn btn--ghost" href="{{ url_for('skills.index', ws_uuid=current_ws.uuid) }}">Habilidades</a>
+{% endcall %}
+
+{% if record.status != 'ok' %}
+<div class="alert alert--warning">{{ icon('alert') }}<span>{{ record.error or 'La habilidad no terminó correctamente.' }}</span></div>
+{% else %}
+<p class="ai-label">{{ icon('sparkles') }}Interpretación generada por IA ({{ record.model }}), validada en código. Revisa las fuentes antes de usarla.</p>
+
+{% if record.skill == 'summary' %}
+  <section class="card">
+    {% if out.statements %}
+    <ul class="reply__list">
+      {% for st in out.statements %}<li>{{ st.text }}{% for a in st.citations %}<a class="cite" href="#src-{{ a }}">{{ a }}</a>{% endfor %}</li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted">El modelo no produjo afirmaciones con respaldo.</p>{% endif %}
+    {% if out.sources %}
+    <div class="sources"><p class="sources__title">Fuentes</p><ul class="sources__list">
+      {% for src in out.sources %}<li class="source" id="src-{{ src.alias }}"><div class="source__row"><span class="cite cite--static">{{ src.alias }}</span><span class="source__loc">{% if src.page %}Pág. {{ src.page }} · {% endif %}{{ src.section_path }}</span><span class="source__links"><a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=out.document_id, version=out.version_id) }}#f{{ src.chunk_id }}">Ver fragmento</a></span></div></li>{% endfor %}
+    </ul></div>
+    {% endif %}
+  </section>
+{% elif record.skill == 'glossary' %}
+  <section class="card">
+    {% if out.terms %}
+    <dl class="glossary">
+      {% for t in out.terms %}
+      <dt>{{ t.term }}</dt>
+      <dd>{{ t.definition }}<blockquote>«{{ t.quote }}» <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=out.document_id, version=out.version_id) }}#f{{ t.chunk_id }}">{{ icon('file') }}fuente{% if t.page %} · pág. {{ t.page }}{% endif %}</a></blockquote></dd>
+      {% endfor %}
+    </dl>
+    {% else %}<p class="muted">No se encontraron términos definidos con respaldo.</p>{% endif %}
+    {% if out.discarded %}<p class="hint">{{ out.discarded }} término{{ 's' if out.discarded != 1 }} descartado{{ 's' if out.discarded != 1 }} por no tener cita en el documento.</p>{% endif %}
+  </section>
+{% elif record.skill == 'changes' %}
+  <section class="card">
+    {% if out.identical %}<p class="muted">Los dos textos son idénticos.</p>
+    {% elif out.changes %}
+    <ul class="changes">
+      {% for c in out.changes %}<li>{{ c.text }} <span class="muted">· {{ c.sections | join(', ') }}</span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted">El modelo no describió cambios con respaldo.</p>{% endif %}
+    <p class="form__actions"><a class="btn btn--small" href="{{ url_for('documents.compare_view', ws_uuid=current_ws.uuid, a=out.a, b=out.b) }}">{{ icon('diff') }}Ver la comparación completa</a></p>
+  </section>
+{% endif %}
+
+{% if out.unsupported %}
+<div class="note note--danger">
+  <p class="note__title">{{ icon('alert') }}Sin respaldo</p>
+  <p class="note__hint">Descartado por no remitir a fuentes o apartados reales.</p>
+  <ul>{% for text in out.unsupported %}<li>{{ text }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% endif %}
+<p class="reply__meta">{{ record.started_at | fecha }} · {{ (record.duration_ms / 1000) | round(1) }} s</p>
+{% endblock %}

@@ -64,10 +64,18 @@ mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 3px; 
 }
 
 .nav { display: flex; flex-direction: column; gap: 2px; }
+.nav__section { display: flex; flex-direction: column; gap: 2px; }
 .nav__group {
-  margin: var(--space-3) var(--space-2) var(--space-1);
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  margin: var(--space-3) 0 var(--space-1); padding: 2px var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; font: inherit;
   font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-subtle);
 }
+.nav__group:hover { color: var(--text); }
+.nav__group:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nav__chevron { width: 14px; height: 14px; transition: transform var(--transition); }
+.nav__section.is-collapsed .nav__chevron { transform: rotate(-90deg); }
+.nav__section.is-collapsed > :not(.nav__group) { display: none; }
 .nav__item {
   display: flex; align-items: center; gap: var(--space-3);
   padding: 7px var(--space-2); border-radius: var(--radius-sm);

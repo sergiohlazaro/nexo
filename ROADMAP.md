@@ -1,7 +1,7 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 5 — implementada y revisada en el navegador el 28-11-2026** (ver §4.1).
-Siguiente paso: Fase 6 (habilidades, procesamiento incremental, cambios entre versiones con IA, diagramas, parsing aislado).
+**Fase actual: 6 — implementada y revisada en el navegador el 28-11-2026** (ver §4.1).
+Siguiente paso: Fase 7 (conectores, copias de seguridad, SQLCipher, rendimiento, systemd).
 
 ## 1. Fases
 
@@ -13,7 +13,7 @@ Siguiente paso: Fase 6 (habilidades, procesamiento incremental, cambios entre ve
 | 3 | IA: adaptador, embeddings, `sqlite-vec`, búsqueda híbrida, RAG con citas validadas, historial, evaluación | ✅ Hecha (27-11-2026) |
 | 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ✅ Hecha (27-11-2026). Los pasos ordenados de procedimiento pasan a la Fase 5 |
 | 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ✅ Hecha (28-11-2026) |
-| 6 | Agentes y habilidades, procesamiento incremental, cambios entre versiones, diagramas, parsing aislado | ⏳ Pendiente |
+| 6 | Habilidades (RACI, exportación, resumen, glosario, cambios entre versiones), diagramas, procesamiento incremental, análisis aislado con bubblewrap, menú plegable | ✅ Hecha (28-11-2026) |
 | 7 | Conectores, importación/exportación, copias de seguridad, SQLCipher, rendimiento, systemd | ⏳ Pendiente |
 
 ## 2. Decisiones de la Fase 0 (todas aprobadas el 27-11-2026)
@@ -168,6 +168,28 @@ diferenciado. La comparación de documentos es determinista (sin IA).
 | 5.10 | Búsqueda entre espacios: solo en los espacios que el usuario marque y a los que pertenece; cada resultado indica su espacio; queda registrada en la auditoría sin el texto de la consulta | [A] |
 | 5.11 | Aislamiento: notas, favoritos, pendientes y guías de un espacio no son accesibles desde otro | [A] |
 
+### Fase 6 — Habilidades y automatización controlada
+
+Las «habilidades» son funciones con entradas validadas, salida estructurada, registro de
+ejecución y sin efectos laterales; las que usan IA validan en código sus citas. El análisis
+de documentos se aísla con bubblewrap (ADR 0015) en lugar de Docker.
+
+| # | Criterio | Verificación |
+|---|---|---|
+| 6.1 | Cada habilidad declara nombre, descripción, entradas y salida; cada ejecución queda registrada (habilidad, destino, estado, duración, modelo, error saneado) y se puede consultar | [A] |
+| 6.2 | Matriz RACI determinista desde hechos verificados (y opcionalmente pendientes, marcados), exportable a CSV | [A] |
+| 6.3 | Exportar a Markdown una guía, una ficha o una conversación (descarga, sin enlaces externos) | [A] |
+| 6.4 | Resumen de documento con IA: cada frase cita fragmentos del propio documento; citas inválidas descartadas | [A] simulado; [L] real |
+| 6.5 | Glosario con IA: cada término con su definición y cita literal presente en el documento; los no fundamentados se descartan | [A] simulado; [L] real |
+| 6.6 | Resumen de cambios entre versiones con IA sobre la comparación determinista; cada frase remite a apartados que existen en la comparación | [A] simulado; [L] real |
+| 6.7 | Sin IA, las habilidades de IA informan y las deterministas funcionan | [A] |
+| 6.8 | Diagrama de responsabilidades (quién es responsable, aprueba o participa en qué) y diagrama de pasos de una guía, como SVG generado en el servidor, sin recursos externos ni estilos en línea | [A] + [M] |
+| 6.9 | Procesamiento incremental: al reprocesar o subir una versión, los fragmentos con texto idéntico reutilizan su vector (no se recalculan) | [A] |
+| 6.10 | Al subir una versión, los hechos cuya cita sigue en un fragmento idéntico conservan su evidencia en la nueva versión y no pasan a obsoletos | [A] |
+| 6.11 | El historial del asistente señala las fuentes que ahora están sustituidas | [A] |
+| 6.12 | El análisis de documentos se ejecuta en un proceso aislado (sin red, sistema de archivos de solo lectura, límites de memoria y tiempo); un documento que excede los límites acaba en error sin afectar al worker | [A] |
+| 6.13 | Menú lateral con grupos plegables que recuerdan su estado | [M] |
+
 ### 4.1. Estado de los criterios (27-11-2026)
 
 Ejecución: `uv run pytest` → **82 pruebas en verde** (incluida la e2e de `nexo serve`), Ruff
@@ -205,6 +227,15 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 | 5.1–5.5, 5.7–5.11 | ✅ Pruebas automáticas (`test_personal.py`, `test_guides.py`, `test_compare_global.py`) y revisión en Edge |
 | 5.6 | ✅ Modelo simulado (paso con cita inventada descartado) + modelo real (`tests/llm`, 4 pasos en orden, todos con cita literal) |
 
+| Fase 6 | Estado |
+|---|---|
+| 6.1–6.3, 6.7 | ✅ Pruebas automáticas (`test_skills.py`): registro de ejecuciones, RACI con CSV neutralizado contra inyección de fórmulas, exportación Markdown saneada, IA no disponible |
+| 6.4–6.6 | ✅ Modelo simulado (citas y términos inventados descartados) + modelo real (`tests/llm`, 9/9) |
+| 6.8 | ✅ `test_diagrams.py` (SVG sin estilos en línea ni recursos externos); revisado en Edge |
+| 6.9–6.11 | ✅ `test_incremental.py`: vectores reutilizados, evidencias reubicadas en la nueva versión, «Fuente sustituida» en el historial |
+| 6.12 | ✅ `test_sandbox.py`: sin red, sin escritura, `NEXO_DATA_DIR` invisible, límites de tiempo y memoria acaban en error; `nexo sandbox-check` correcto en este equipo |
+| 6.13 | ✅ Prueba de estructura sin *scripts* en línea; revisado en Edge |
+
 ## 5. Incidencias abiertas
 
 - Fase 0: la llamada de prueba a `/v1/embeddings` provocó la carga JIT del modelo de
@@ -230,7 +261,13 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
   múltiples legítimas, que se resuelven con «Las dos son válidas».
 - Pruebas `-m llm`: un fallo intermitente observado una vez (modelo no determinista y GPU
   compartida con el servidor); tres ejecuciones seguidas posteriores en verde.
-- Fase 5: el menú lateral ya es largo y necesita desplazamiento en pantallas bajas; valorar
-  agrupar o plegar secciones.
+- ~~Fase 5: el menú lateral ya es largo~~ Resuelto en la Fase 6 con grupos plegables.
 - Fase 5: la comparación es por párrafos dentro de cada apartado (sin diferencias palabra a
-  palabra ni resumen con IA, previsto en la Fase 6).
+  palabra); la Fase 6 añade el resumen de cambios con IA.
+- Fase 6: el aislamiento depende de los espacios de nombres de usuario sin privilegios; en
+  modo `auto`, si `bwrap` no está, se analiza sin aislar y se avisa en el log (usa
+  `NEXO_PARSER_SANDBOX=required` para impedirlo).
+- Fase 6: el resumen y el glosario usan como mucho los primeros fragmentos del documento
+  (límite de contexto del modelo de 4 B); en documentos largos son parciales.
+- Fase 6: el resumen de cambios solo ve los apartados modificados, recortados a 2 500
+  caracteres cada uno.

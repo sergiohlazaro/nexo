@@ -512,3 +512,95 @@ textarea { resize: vertical; }
 .global-form { display: grid; gap: var(--space-4); margin-bottom: var(--space-4); }
 .global-form__spaces { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
 .global-form__spaces legend { font-weight: 600; font-size: var(--text-sm); margin-bottom: var(--space-2); }
+
+/* ---- Phase 6: skills and diagrams ------------------------------------------------ */
+.skill-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.skill { display: grid; gap: var(--space-2); align-content: start; }
+.skill .card__head { margin-bottom: 0; }
+.skill__io { font-size: var(--text-xs); color: var(--text-subtle); margin: 0; }
+.skill__form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.skill__form select { flex: 1; min-width: 160px; }
+.ai-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--info); margin-bottom: var(--space-3); }
+.glossary { margin: 0; display: grid; gap: var(--space-3); }
+.glossary dt { font-weight: 700; }
+.glossary dd { margin: 2px 0 0; }
+.glossary blockquote { margin: var(--space-1) 0 0; padding-left: var(--space-3); border-left: 2px solid var(--border-strong); color: var(--text-muted); font-size: var(--text-sm); }
+.glossary blockquote a { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-xs); }
+.changes { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); }
+.compare-ai { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-3) 0; }
+.doc-skills { margin-top: var(--space-2); }
+.raci th, .raci td { text-align: center; }
+.raci th[scope="row"], .raci thead th:first-child { text-align: left; }
+.raci__code { display: inline-block; min-width: 28px; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: var(--text-xs); }
+.raci__code--pending { background: var(--surface-2); color: var(--text-muted); border: 1px dashed var(--border-strong); }
+
+.diagram-wrap { overflow-x: auto; padding: var(--space-4); }
+.diagram { display: block; max-width: none; font-family: var(--font-sans); }
+.diagram .node { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1; }
+.diagram a:hover .node { stroke: var(--accent); stroke-width: 2; }
+.diagram .node--persona { fill: var(--info-soft); }
+.diagram .node--equipo, .diagram .node--departamento { fill: var(--accent-soft); }
+.diagram .node--proceso, .diagram .node--procedimiento { fill: var(--success-soft); }
+.diagram .node--politica { fill: var(--warning-soft); }
+.diagram .node-text { fill: var(--text); font-size: 13px; }
+.diagram .edge { fill: none; stroke-width: 2; }
+.diagram .edge--R { stroke: var(--accent); }
+.diagram .edge--A { stroke: var(--danger); }
+.diagram .edge--C { stroke: var(--text-subtle); }
+.diagram .edge--pending { stroke-dasharray: 5 4; opacity: 0.8; }
+.diagram .arrow-head { fill: var(--text-subtle); }
+.diagram .edge-label circle { fill: var(--surface); stroke: var(--border-strong); }
+.diagram .edge-label text { font-size: 11px; font-weight: 700; fill: var(--text); }
+.diagram .edge-label--A text { fill: var(--danger); }
+.diagram .edge-label--R text { fill: var(--accent); }
+.diagram .flow-line { stroke: var(--border-strong); stroke-width: 2; }
+.diagram .step-node { fill: var(--surface); stroke: var(--success); stroke-width: 1.5; }
+.diagram .step-node--pending { stroke: var(--border-strong); fill: var(--surface-2); }
+.diagram .step-node--own { stroke: var(--personal); stroke-dasharray: 6 4; fill: var(--personal-soft); }
+.diagram .step-num { fill: var(--accent); }
+.diagram .step-num-text { fill: var(--accent-text); font-size: 12px; font-weight: 700; }
+.diagram-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: var(--text-sm); }
+.legend { display: inline-flex; align-items: center; gap: 6px; }
+.legend::before { content: ""; width: 18px; height: 3px; border-radius: 2px; background: var(--text-subtle); }
+.legend--R::before { background: var(--accent); }
+.legend--A::before { background: var(--danger); }
+.legend--pending::before { background: repeating-linear-gradient(90deg, var(--text-subtle) 0 4px, transparent 4px 7px); }
+
+/* Document detail: content first, compact side panel (Phase 6 review) */
+.doc-layout { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+.doc-main, .doc-aside { display: grid; gap: var(--space-4); min-width: 0; }
+@media (max-width: 1000px) {
+  .doc-layout { grid-template-columns: 1fr; }
+}
+.card--compact { padding: var(--space-4) var(--space-5); }
+.card__title--small {
+  display: flex; align-items: center; gap: var(--space-2);
+  font-size: var(--text-md); margin-bottom: var(--space-3);
+}
+.card__title--small .icon { color: var(--text-subtle); }
+.doc-count { font-size: var(--text-sm); }
+
+.doc-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+.doc-tools__facts { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.doc-tools__icon {
+  display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px;
+  border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent);
+}
+.doc-tools__title { margin: 0; font-weight: 600; font-size: var(--text-sm); }
+.doc-tools__text { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.doc-tools__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.meta--stacked { display: grid; grid-template-columns: 1fr; gap: var(--space-3); }
+.meta--stacked > div { display: grid; gap: 2px; }
+.meta--stacked dt { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-subtle); }
+.meta__detail { display: block; margin-top: var(--space-1); font-size: var(--text-xs); color: var(--text-muted); }
+.doc-aside .hint { margin: var(--space-3) 0 0; }
+.doc-aside .disclosure { margin-top: var(--space-3); }
+.doc-aside .toc { max-height: 40vh; overflow-y: auto; }
+
+/* Personal notes form: the text area takes the full width in narrow columns. */
+.note-block__form { flex-wrap: wrap; }
+.note-block__form textarea { flex: 1 1 100%; }
+.note-block__form .btn { margin-left: auto; }
+.doc-aside .note-block { padding: var(--space-4) var(--space-5); }
+.doc-aside .note-block__title { font-size: var(--text-md); margin-bottom: 0; }

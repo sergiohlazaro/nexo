@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% block title %}Habilidades · {{ current_ws.name }}{% endblock %}
+{% set statuses = {'ok': ('Correcta', 'success'), 'error': ('Error', 'danger'), 'ai_unavailable': ('IA no disponible', 'warning')} %}
+{% block content %}
+{{ page_header('Habilidades', 'Capacidades acotadas: entradas validadas, salida revisable y registro de cada ejecución. Nunca ejecutan órdenes de los documentos.') }}
+
+<div class="skill-grid">
+  {% for skill in catalogue.values() %}
+  <section class="card skill">
+    <div class="card__head">
+      <h2 class="card__title">{{ skill.name }}</h2>
+      {% if skill.uses_ai %}<span class="badge badge--info">{{ icon('sparkles') }}IA</span>{% else %}<span class="badge badge--muted">Determinista</span>{% endif %}
+    </div>
+    <p class="muted">{{ skill.description }}</p>
+    <p class="skill__io"><strong>Entrada:</strong> {{ skill.inputs }} · <strong>Salida:</strong> {{ skill.output }}</p>
+    {% if skill.key == 'raci' %}
+      <div class="form__actions">
+        <a class="btn btn--small btn--primary" href="{{ url_for('skills.raci_view', ws_uuid=current_ws.uuid) }}">Ver matriz</a>
+        <a class="btn btn--small" href="{{ url_for('skills.raci_csv', ws_uuid=current_ws.uuid) }}">{{ icon('upload') }}CSV</a>
+      </div>
+    {% elif skill.key in ('summary', 'glossary') %}
+      {% if docs and ai_configured %}
+      <form class="skill__form" method="post" action="{{ url_for('skills.summary' if skill.key == 'summary' else 'skills.glossary', ws_uuid=current_ws.uuid) }}" data-busy="Leyendo el documento… puede tardar hasta un minuto.">
+        {{ csrf() }}
+        <label class="visually-hidden" for="doc-{{ skill.key }}">Documento</label>
+        <select id="doc-{{ skill.key }}" name="document_id">{% for d in docs %}{% if d.effective_version and d.effective_version.chunk_count %}<option value="{{ d.id }}">{{ d.title }}</option>{% endif %}{% endfor %}</select>
+        <button class="btn btn--small btn--primary" type="submit">Ejecutar</button>
+        <span class="hint" data-busy-text aria-live="polite"></span>
+      </form>
+      {% elif not ai_configured %}<p class="hint">Requiere un modelo de chat configurado.</p>{% endif %}
+    {% elif skill.key == 'changes' %}
+      <a class="btn btn--small" href="{{ url_for('documents.compare_view', ws_uuid=current_ws.uuid) }}">{{ icon('diff') }}Desde la comparación</a>
+    {% else %}
+      <p class="hint">Disponible en las guías, las fichas y las conversaciones.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+<h2 class="section-title">Ejecuciones recientes</h2>
+{% if recent %}
+<div class="table-wrap card">
+  <table class="table">
+    <thead><tr><th scope="col">Habilidad</th><th scope="col">Sobre</th><th scope="col">Estado</th><th scope="col">Duración</th><th scope="col">Fecha</th></tr></thead>
+    <tbody>
+      {% for r in recent %}
+      {% set label, tone = statuses.get(r.status, (r.status, 'muted')) %}
+      <tr>
+        <td>{% if r.skill in ('summary', 'glossary', 'changes') %}<a href="{{ url_for('skills.show_run', ws_uuid=current_ws.uuid, run_id=r.id) }}">{{ catalogue[r.skill].name }}</a>{% else %}{{ catalogue[r.skill].name if r.skill in catalogue else r.skill }}{% endif %} <span class="muted">({{ r.skill }})</span></td>
+        <td>{{ r.target }}</td>
+        <td><span class="badge badge--{{ tone }}">{{ label }}</span></td>
+        <td>{{ (r.duration_ms / 1000) | round(1) }} s</td>
+        <td>{{ r.started_at | fecha }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">Aún no se ha ejecutado ninguna habilidad.</p>
+{% endif %}
+{% endblock %}

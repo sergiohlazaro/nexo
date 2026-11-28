@@ -30,7 +30,7 @@ def test_pdf_goes_pending_processing_completed(app, client, pdf_bytes):
     assert 'hx-trigger="every 2s"' in page  # the row polls while not finished
 
     seen = []
-    from nexo.ingestion import pipeline
+    from nexo.ingestion import sandbox as pipeline  # parsing goes through the sandbox module
 
     original = pipeline.extract
 

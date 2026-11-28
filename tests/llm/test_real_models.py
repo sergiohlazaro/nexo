@@ -151,3 +151,69 @@ def test_real_procedure_steps_are_grounded_in_the_document(env):
     assert result.accepted >= 2
     assert all(contains(text, step.quote) for step in steps)
     assert all(step.review_status == "pending" for step in steps)
+
+
+def _doc(session, title):
+    from sqlalchemy import select
+
+    from nexo.storage.workspace_models import Document
+
+    return session.scalars(select(Document).where(Document.title == title)).one()
+
+
+def test_real_summary_cites_only_retrieved_fragments(env):
+    from nexo.skills import ai_skills
+
+    ctx, handle = env
+    with handle.session() as s:
+        result = ai_skills.summarize(s, _doc(s, "politica_excepciones.md"), ctx.llm)
+    assert result["statements"], result
+    aliases = {src["alias"] for src in result["sources"]}
+    for statement in result["statements"]:
+        assert statement["citations"] and set(statement["citations"]) <= aliases
+    text = " ".join(st["text"] for st in result["statements"]).lower()
+    assert "comité" in text or "seis meses" in text
+
+
+def test_real_glossary_terms_are_literal(env):
+    from nexo.knowledge.text import contains, normalize
+    from nexo.skills import ai_skills
+    from nexo.storage.workspace_models import Chunk
+
+    ctx, handle = env
+    with handle.session() as s:
+        result = ai_skills.glossary(s, _doc(s, "politica_excepciones.md"), ctx.llm)
+        assert result["terms"], result
+        for term in result["terms"]:
+            chunk_text = normalize(s.get(Chunk, term["chunk_id"]).text)
+            assert contains(chunk_text, normalize(term["quote"]))
+
+
+def test_real_version_changes_point_to_changed_sections(env):
+    import io
+
+    from nexo.jobs.worker import Worker
+    from nexo.services import documents
+    from nexo.skills import ai_skills
+    from nexo.storage.workspace_models import DocumentVersion
+
+    ctx, handle = env
+    v1 = (CORPUS / "politica_excepciones.md").read_text().replace("Documento", "Copia")
+    v2 = v1.replace("seis meses", "tres meses")
+    documents.upload(handle, ctx.settings, "vigencia.md", io.BytesIO(v1.encode()))
+    worker = Worker(ctx.settings, ctx.global_store, ctx.workspace_store, embedder=ctx.embedder)
+    worker.run_once()
+    with handle.session() as s:
+        doc_id = _doc(s, "vigencia.md").id
+    documents.upload_version(handle, ctx.settings, doc_id, "vigencia.md", io.BytesIO(v2.encode()))
+    worker.run_once()
+    with handle.session() as s:
+        versions = list(
+            s.query(DocumentVersion)
+            .filter(DocumentVersion.document_id == doc_id)
+            .order_by(DocumentVersion.id)
+        )
+        result = ai_skills.version_changes(s, versions[0], versions[1], ctx.llm)
+    assert result["changes"], result
+    assert all("Vigencia" in sec for c in result["changes"] for sec in c["sections"]), result
+    assert any("tres" in c["text"].lower() for c in result["changes"])

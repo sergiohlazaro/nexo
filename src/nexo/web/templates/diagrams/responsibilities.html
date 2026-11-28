@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header %}
+{% block title %}Mapa de responsabilidades · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{% call page_header('Mapa de responsabilidades', 'Quién es responsable (R), aprueba (A) o participa (C) en cada actividad.') %}
+  <a class="btn btn--ghost" href="{{ url_for('diagrams.responsibilities', ws_uuid=current_ws.uuid, pendientes=none if include_pending else '1') }}">{{ 'Solo verificados' if include_pending else 'Incluir pendientes' }}</a>
+  <a class="btn" href="{{ url_for('skills.raci_view', ws_uuid=current_ws.uuid) }}">{{ icon('list') }}Matriz RACI</a>
+{% endcall %}
+{% if diagram.nodes %}
+<p class="diagram-legend"><span class="legend legend--R">R responsable</span><span class="legend legend--A">A aprueba</span><span class="legend legend--C">C participa</span>{% if include_pending %}<span class="legend legend--pending">discontinua: pendiente</span>{% endif %}</p>
+<div class="card diagram-wrap">
+  <svg class="diagram" viewBox="0 0 {{ diagram.width }} {{ diagram.height }}" width="{{ diagram.width }}" height="{{ diagram.height }}" role="img" aria-label="Mapa de responsabilidades" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+    {% for e in diagram.edges %}
+    <path class="edge edge--{{ e.code }}{% if e.pending %} edge--pending{% endif %}" d="{{ e.path }}" marker-end="url(#arrow)"/>
+    <g class="edge-label edge-label--{{ e.code }}"><circle cx="{{ e.label_x }}" cy="{{ e.label_y }}" r="10"/><text x="{{ e.label_x }}" y="{{ e.label_y + 4 }}" text-anchor="middle">{{ e.code }}</text></g>
+    {% endfor %}
+    {% for n in diagram.nodes %}
+    <a href="{{ url_for('knowledge.entity', ws_uuid=current_ws.uuid, entity_id=n.entity_id) }}">
+      <title>{{ n.full }}</title>
+      <rect class="node {{ n.kind }}" x="{{ n.x }}" y="{{ n.y }}" width="{{ n.w }}" height="{{ n.h }}" rx="8"/>
+      <text class="node-text" x="{{ n.x + 12 }}" y="{{ n.y + 22 }}">{{ n.label }}</text>
+    </a>
+    {% endfor %}
+  </svg>
+</div>
+{% else %}
+<section class="card empty">{{ icon('workflow', 'empty__icon') }}<p>No hay responsabilidades {{ 'registradas' if include_pending else 'verificadas' }} que dibujar.</p></section>
+{% endif %}
+{% endblock %}

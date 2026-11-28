@@ -12,6 +12,7 @@
   <div class="page-header__actions">
     {% if entity.type == 'procedimiento' %}<a class="btn btn--primary" href="{{ url_for('guides.show', ws_uuid=current_ws.uuid, entity_id=entity.id) }}">{{ icon('list') }}Ver guía</a>{% endif %}
     {{ fav_button('entity', entity.id, is_favorite) }}
+    <a class="btn btn--ghost" href="{{ url_for('skills.export_markdown', ws_uuid=current_ws.uuid, kind='entidad', target_id=entity.id) }}" title="Exportar a Markdown">{{ icon('upload') }}<span class="hide-sm">Exportar</span></a>
     <a class="btn btn--ghost" href="{{ url_for('knowledge.explorer', ws_uuid=current_ws.uuid) }}">Explorador</a>
   </div>
 </header>

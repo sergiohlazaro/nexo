@@ -276,6 +276,52 @@ def mark_obsolete_for_versions(session: Session, version_ids: list[int]) -> int:
     return changed
 
 
+def relink_to_version(
+    session: Session, old_version_ids: list[int], version: DocumentVersion, chunks: list[Chunk]
+) -> int:
+    """When a new version is processed, evidence (and guide steps) whose quote appears in
+    a fragment of the new version get a link to it, so unchanged facts stay current."""
+    from nexo.storage.workspace_models import ProcedureStep
+
+    texts = [(c, normalize(c.text)) for c in chunks]
+    relinked = 0
+    for ev in session.scalars(
+        select(Evidence).where(Evidence.version_id.in_(old_version_ids))
+    ).all():
+        chunk = next((c for c, t in texts if contains(t, ev.quote)), None)
+        if chunk is None:
+            continue
+        exists = session.scalar(
+            select(Evidence.id).where(
+                Evidence.assertion_id == ev.assertion_id,
+                Evidence.version_id == version.id,
+                Evidence.quote == ev.quote,
+            )
+        )
+        if exists is None:
+            session.add(
+                Evidence(
+                    assertion_id=ev.assertion_id,
+                    document_id=version.document_id,
+                    version_id=version.id,
+                    chunk_id=chunk.id,
+                    quote=ev.quote,
+                    page=chunk.page,
+                    section_path=chunk.section_path,
+                )
+            )
+            relinked += 1
+    for step in session.scalars(
+        select(ProcedureStep).where(ProcedureStep.version_id.in_(old_version_ids))
+    ).all():
+        chunk = next((c for c, t in texts if step.quote and contains(t, step.quote)), None)
+        if chunk is not None:
+            step.version_id, step.chunk_id = version.id, chunk.id
+            step.page, step.section_path = chunk.page, chunk.section_path
+    session.flush()
+    return relinked
+
+
 # --- Queries for pages ---------------------------------------------------------------------
 
 

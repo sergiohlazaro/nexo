@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header %}
+{% block title %}Diagrama: {{ procedure.name }} · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{% call page_header('Diagrama de «' ~ procedure.name ~ '»', 'Pasos de la guía en orden. Discontinuo: paso propio · gris: pendiente de verificar.') %}
+  <a class="btn btn--ghost" href="{{ url_for('guides.show', ws_uuid=current_ws.uuid, entity_id=procedure.id) }}">Volver a la guía</a>
+{% endcall %}
+{% if boxes %}
+<div class="card diagram-wrap">
+  <svg class="diagram" viewBox="0 0 {{ width }} {{ height }}" width="{{ width }}" height="{{ height }}" role="img" aria-label="Pasos del procedimiento" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrow-down" viewBox="0 0 10 10" refX="5" refY="9" markerWidth="8" markerHeight="8" orient="auto"><path class="arrow-head" d="M0,0 L10,0 L5,10 z"/></marker></defs>
+    {% for b in boxes %}
+    {% if not loop.first %}<line class="flow-line" x1="{{ width // 2 }}" y1="{{ b.y - 28 }}" x2="{{ width // 2 }}" y2="{{ b.y - 4 }}" marker-end="url(#arrow-down)"/>{% endif %}
+    <rect class="step-node step-node--{{ b.kind }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="10"/>
+    <circle class="step-num" cx="{{ b.x }}" cy="{{ b.y + b.h // 2 }}" r="14"/><text class="step-num-text" x="{{ b.x }}" y="{{ b.y + b.h // 2 + 5 }}" text-anchor="middle">{{ b.number }}</text>
+    {% for line in b.lines %}<text class="node-text" x="{{ b.x + 26 }}" y="{{ b.y + 24 + loop.index0 * 18 }}">{{ line }}</text>{% endfor %}
+    {% endfor %}
+  </svg>
+</div>
+{% else %}
+<section class="card empty">{{ icon('list', 'empty__icon') }}<p>La guía aún no tiene pasos.</p></section>
+{% endif %}
+{% endblock %}

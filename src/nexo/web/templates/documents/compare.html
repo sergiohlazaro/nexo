@@ -22,6 +22,11 @@
   <span class="badge badge--warning">{{ comparison.count('changed') }} modificado{{ 's' if comparison.count('changed') != 1 }}</span>
   <span class="badge badge--muted">{{ comparison.count('same') }} sin cambios</span>
 </p>
+<form class="compare-ai" method="post" action="{{ url_for('skills.changes', ws_uuid=current_ws.uuid) }}" data-busy="Redactando el resumen de cambios…">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="a" value="{{ version_a.id }}"><input type="hidden" name="b" value="{{ version_b.id }}">
+  <button class="btn btn--small" type="submit">{{ icon('sparkles') }}Resumir cambios con IA</button>
+  <span class="hint" data-busy-text aria-live="polite">Interpretación sobre esta comparación; cada frase remitirá a sus apartados.</span>
+</form>
 <div class="diff">
   {% for section in comparison.sections %}
   {% if section.status == 'same' %}

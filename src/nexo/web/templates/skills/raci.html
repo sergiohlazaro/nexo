@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header %}
+{% block title %}Matriz RACI · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{% call page_header('Matriz RACI', 'R responsable · A aprueba · C participa. Calculada a partir de los hechos ' ~ ('verificados y pendientes (marcados con ?)' if matrix.include_pending else 'verificados') ~ '.') %}
+  <a class="btn btn--ghost" href="{{ url_for('skills.raci_view', ws_uuid=current_ws.uuid, pendientes=none if matrix.include_pending else '1') }}">{{ 'Solo verificados' if matrix.include_pending else 'Incluir pendientes' }}</a>
+  <a class="btn" href="{{ url_for('skills.raci_csv', ws_uuid=current_ws.uuid, pendientes='1' if matrix.include_pending else none) }}">{{ icon('upload') }}Descargar CSV</a>
+  <a class="btn btn--primary" href="{{ url_for('diagrams.responsibilities', ws_uuid=current_ws.uuid) }}">{{ icon('workflow') }}Ver diagrama</a>
+{% endcall %}
+{% if matrix.rows %}
+<div class="table-wrap card">
+  <table class="table raci">
+    <thead><tr><th scope="col">Actividad</th>{% for col in matrix.columns %}<th scope="col"><a href="{{ url_for('knowledge.entity', ws_uuid=current_ws.uuid, entity_id=col.id) }}">{{ col.name }}</a></th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in matrix.rows %}
+      <tr>
+        <th scope="row"><a href="{{ url_for('knowledge.entity', ws_uuid=current_ws.uuid, entity_id=row.id) }}">{{ row.name }}</a></th>
+        {% for col in matrix.columns %}
+        {% set cell = row.cells.get(col.id | string) %}
+        <td class="raci__cell">{% if cell %}<span class="raci__code{% if cell.pending %} raci__code--pending{% endif %}">{{ cell.codes | join('/') }}{% if cell.pending %}?{% endif %}</span>{% endif %}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="card empty">{{ icon('list', 'empty__icon') }}<p>No hay responsabilidades {{ 'registradas' if matrix.include_pending else 'verificadas' }} sobre procesos o procedimientos.</p></section>
+{% endif %}
+{% endblock %}

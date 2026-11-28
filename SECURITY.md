@@ -95,7 +95,9 @@ flowchart LR
 | **I** | Logs con contenido o rutas | Logs sin texto documental ni rutas completas; errores saneados | 1–2 |
 | **D** | ZIP bomb en DOCX/XLSX/PPTX; PDF con miles de páginas | Límite de tamaño, de ratio de descompresión, de páginas y de tiempo por trabajo | 2 |
 | **D** | XML con entidades (*billion laughs*, XXE) | `defusedxml` | 2 |
-| **E** | Explotación del parser nativo (MuPDF) | Solo en el worker; sin JavaScript/adjuntos; dependencias actualizadas. **Residual** hasta aislar en contenedor | 2 / 6–7 |
+| **E** | Explotación del parser nativo (MuPDF) | Solo en el worker; sin JavaScript/adjuntos; dependencias actualizadas. **Aislado con bubblewrap** (ADR 0015): sin red, solo lectura, sin `NEXO_DATA_DIR`, límites de memoria, CPU y tiempo | 2 / 6 |
+| **T** | Inyección de fórmulas al abrir el CSV de la matriz RACI en una hoja de cálculo | Las celdas que empiezan por `= + - @`, tabulador o retorno se prefijan con `'` | 6 |
+| **T** | Exportación Markdown con enlaces o imágenes que llaman a servidores externos al abrirla | Se neutralizan `](`, `![` y los delimitadores; el fichero se descarga como adjunto | 6 |
 | **E** | Macros o contenido embebido | No se ejecutan ni se extraen objetos embebidos | 2 |
 
 ### F3 — Consulta RAG
@@ -182,9 +184,20 @@ no autorizadas ni HTML activo) y, por separado, el comportamiento del modelo (pr
 Limitación: la validación comprueba que cada cita existe y pertenece al contexto autorizado,
 no que el fragmento respalde semánticamente la frase (riesgo residual 5).
 
+## 5 ter. Controles de las habilidades (Fase 6, 28-11-2026)
+
+- Las habilidades no tienen efectos laterales fuera de NEXO: leen el espacio autorizado y
+  devuelven datos; cada ejecución queda registrada sin el contenido de los documentos.
+- Las de IA reciben el texto como dato delimitado y su salida se valida en código: citas que
+  no existen, términos cuya cita no es literal y cambios que remiten a apartados inexistentes
+  se descartan y se cuentan.
+- Los diagramas son SVG generados en el servidor con clases CSS: sin estilos en línea ni
+  recursos externos, compatibles con la CSP.
+
 ## 6. Riesgos residuales aceptados (MVP)
 
-1. Parser nativo de PDF sin aislamiento de contenedor.
+1. Parser nativo de PDF aislado con bubblewrap (Fase 6); queda el riesgo de un fallo del
+   núcleo o de `bwrap`, y en modo `auto` sin `bwrap` se analiza sin aislar (con aviso).
 2. API de LM Studio sin autenticación en loopback, accesible a otros procesos locales.
 3. Sin cifrado a nivel de aplicación; depende de BitLocker (pendiente de confirmar).
 4. El borrado no es forense.

@@ -35,6 +35,7 @@ def settings(tmp_path: Path) -> Settings:
         # Port 9 (discard) on loopback: nothing listens, so the AI is "unavailable".
         llm_base_url="http://127.0.0.1:9/v1",
         max_upload_mb=2,
+        parser_sandbox="off",  # isolation is covered by tests/integration/test_sandbox.py
     )
 
 
@@ -117,6 +118,7 @@ class FakeEmbedder:
         self.dim = dim
         self.available = True
         self.calls = 0
+        self.embedded: list[str] = []  # document texts actually embedded (not queries)
 
     def embed(self, texts, *, query=False):
         from nexo.ai.provider import AIUnavailableError
@@ -124,6 +126,8 @@ class FakeEmbedder:
         if not self.available:
             raise AIUnavailableError("IA no disponible: servidor simulado parado.")
         self.calls += 1
+        if not query:
+            self.embedded.extend(texts)
         vectors = []
         for text in texts:
             v = [0.0] * self.dim

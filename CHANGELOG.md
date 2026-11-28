@@ -5,6 +5,35 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Fase 6 — 28-11-2026 — Habilidades y automatización controlada
+
+#### Añadido
+
+- Migración `w0006`: registro de ejecuciones de habilidades (estado, duración, modelo, error
+  saneado), consultable desde «Habilidades».
+- Habilidades deterministas: matriz RACI desde hechos verificados (pendientes opcionales y
+  marcados) con exportación CSV protegida contra inyección de fórmulas; exportación a
+  Markdown saneada de guías, fichas y conversaciones.
+- Habilidades con IA, validadas en código: resumen de documento con citas, glosario con cita
+  literal por término y resumen de cambios entre versiones que remite a apartados reales.
+- Diagramas SVG generados en el servidor: mapa de responsabilidades y pasos de una guía.
+- Procesamiento incremental: los fragmentos con texto idéntico reutilizan su vector; las
+  evidencias y los pasos de guía cuya cita sigue igual pasan a la nueva versión; el historial
+  del asistente marca las fuentes sustituidas.
+- Análisis de documentos aislado con bubblewrap (ADR 0015): sin red, solo lectura, sin acceso
+  a los datos, límites de memoria y tiempo; `NEXO_PARSER_SANDBOX`, `NEXO_PARSER_TIMEOUT_S`,
+  `NEXO_PARSER_MEMORY_MB` y `nexo sandbox-check`.
+- Menú lateral con grupos plegables que recuerdan su estado (el grupo de la página actual
+  siempre abierto).
+- Pruebas con modelos reales para resumen, glosario y cambios entre versiones.
+
+#### Cambiado
+
+- Ficha de documento reorganizada tras la revisión en Edge: contenido en la columna principal
+  con una barra de herramientas (conocimiento, resumir, glosario, extraer) y panel lateral
+  compacto con apartados, información (solo los campos con valor; detalles del fichero
+  plegados), versiones y notas.
+
 ### Fase 5 — 28-11-2026 — Productividad diaria
 
 #### Añadido

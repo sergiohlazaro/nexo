@@ -73,7 +73,8 @@
             <span class="cite cite--static">{{ src.alias }}</span>
             <span class="source__doc">{{ icon('file') }}<span class="source__name">{{ src.title }}</span></span>
             <span class="source__loc">{{ location(src) }}</span>
-            {% if src.superseded %}<span class="badge badge--warning">Versión sustituida</span>{% endif %}
+            {% if src.superseded %}<span class="badge badge--warning">Versión sustituida</span>
+            {% elif src.version_id in superseded_versions %}<span class="badge badge--warning">Fuente sustituida</span>{% endif %}
             {% if src.expired %}<span class="badge badge--warning">Caducado</span>{% endif %}
             {% if not alive %}<span class="badge badge--danger">Fuente eliminada</span>{% endif %}
             {% if alive %}
@@ -130,6 +131,7 @@
       {% if conversation %}
       <div class="chat__bar-actions">
       {{ fav_button('conversation', conversation.id, is_favorite) }}
+      <a class="btn btn--icon btn--ghost" href="{{ url_for('skills.export_markdown', ws_uuid=current_ws.uuid, kind='conversacion', target_id=conversation.id) }}" aria-label="Exportar conversación" title="Exportar a Markdown">{{ icon('upload') }}</a>
       <form method="post" action="{{ url_for('assistant.delete', ws_uuid=current_ws.uuid, conversation_id=conversation.id) }}" data-confirm="¿Eliminar esta conversación y su historial?">{{ csrf() }}<button class="btn btn--icon btn--ghost btn--danger" type="submit" aria-label="Eliminar conversación" title="Eliminar conversación">{{ icon('trash') }}</button></form>
       </div>
       {% endif %}

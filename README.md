@@ -9,7 +9,8 @@ qué falta y qué puede haber quedado desactualizado.
 > Estado: **Fase 5** implementada: espacios, repositorio documental (PDF, DOCX, Markdown,
 > TXT), búsqueda híbrida, asistente con citas verificables, base de conocimiento con
 > revisión, guías de procedimiento, memoria personal, comparación de documentos y búsqueda
-> entre espacios. Ver [`ROADMAP.md`](ROADMAP.md).
+> entre espacios, habilidades (RACI, exportación, resumen, glosario y cambios entre versiones),
+> diagramas y análisis de documentos aislado. Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Características previstas
 
@@ -72,15 +73,18 @@ worker. Si LM Studio no está en marcha, NEXO funciona en modo documental.
 | `uv run nexo web` / `uv run nexo worker` | Cada proceso por separado (depuración) |
 | `uv run nexo db upgrade` | Crea o migra la base global y todos los espacios (con copia previa) |
 | `uv run nexo user create` | Crea un usuario local (contraseña de 12 caracteres o más; `--allow-weak-password` admite una más corta, queda auditado) |
+| `uv run nexo sandbox-check` | Comprueba el aislamiento del análisis de documentos (bubblewrap) |
 | `uv run pytest` | Pruebas (sin las que necesitan LM Studio) |
 | `uv run pytest -m llm` | Pruebas con los modelos reales de LM Studio |
 | `uv run python tests/rag_eval/run_eval.py` | Evaluación del asistente (`tests/rag_eval/REPORT.md`) |
 | `uv run ruff check src tests` | Lint |
 
-### Limitaciones conocidas (Fase 5)
+### Limitaciones conocidas (Fase 6)
 
 - Formatos: PDF, Word (.docx), Markdown y TXT en UTF-8. Sin XLSX, PPTX, CSV ni EML todavía.
-- No se detectan los cambios entre versiones (previsto en la Fase 6).
+- El resumen y el glosario con IA usan los primeros fragmentos del documento; en documentos
+  largos son parciales.
+- El aislamiento del análisis necesita `bubblewrap` (`sudo apt install bubblewrap`).
 - El asistente responde cada pregunta por separado (no usa el historial de la conversación).
 - La extracción de conocimiento se lanza a mano (por documento o espacio) y todo lo extraído
   queda pendiente de revisión, igual que los pasos de guía propuestos.
@@ -88,7 +92,6 @@ worker. Si LM Studio no está en marcha, NEXO funciona en modo documental.
 - Con una GTX 1050 una respuesta tarda unos 10–30 s; necesita LM Studio con los modelos de
   `.env.example` (o `NEXO_LLM_AUTOLOAD=true` para que se carguen solos).
 - Los PDF escaneados no tienen texto (sin OCR): quedan como «Completado con advertencias».
-- La búsqueda es solo textual (FTS5, sin lematización); la semántica llega en la Fase 3.
 - La respuesta del original en PDF no lleva CSP, para no romper el visor del navegador.
 
 ## Datos

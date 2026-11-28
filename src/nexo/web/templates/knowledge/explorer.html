@@ -4,6 +4,10 @@
 {% block title %}{{ title }} · {{ current_ws.name }}{% endblock %}
 {% block content %}
 {% call page_header(title, 'Conocimiento estructurado de ' ~ current_ws.name ~ ', con su procedencia documental.') %}
+  {% if section in ('processes', 'procedures', 'people') %}
+  <a class="btn btn--ghost" href="{{ url_for('skills.raci_view', ws_uuid=current_ws.uuid) }}">{{ icon('list') }}Matriz RACI</a>
+  <a class="btn btn--ghost" href="{{ url_for('diagrams.responsibilities', ws_uuid=current_ws.uuid) }}">{{ icon('workflow') }}Mapa</a>
+  {% endif %}
   {% if current_ws.status == 'active' and ai_configured %}
   <form method="post" action="{{ url_for('knowledge.extract_all', ws_uuid=current_ws.uuid) }}" data-confirm="¿Extraer conocimiento de todos los documentos? Puede tardar varios minutos; las propuestas quedarán pendientes de revisión.">{{ csrf() }}<button class="btn" type="submit">{{ icon('sparkles') }}Extraer de todos los documentos</button></form>
   {% endif %}

@@ -28,7 +28,8 @@
       </a>
       <nav class="nav">
         {% set ep = request.endpoint %}
-        <p class="nav__group">Espacio</p>
+        <div class="nav__section" data-nav-section="espacio">
+        <button class="nav__group" type="button" data-nav-toggle aria-expanded="true">Espacio{{ icon('chevron', 'nav__chevron') }}</button>
         {% if ws %}
           {{ nav_item(url_for('workspaces.dashboard', ws_uuid=ws.uuid), 'home', 'Inicio', ep == 'workspaces.dashboard') }}
           {{ nav_item(url_for('documents.index', ws_uuid=ws.uuid), 'file', 'Documentos', ep and ep.startswith('documents.')) }}
@@ -43,7 +44,9 @@
         {% else %}
           {{ nav_item(none, 'sparkles', 'Asistente IA') }}
         {% endif %}
-        <p class="nav__group">Conocimiento</p>
+        </div>
+        <div class="nav__section" data-nav-section="conocimiento">
+        <button class="nav__group" type="button" data-nav-toggle aria-expanded="true">Conocimiento{{ icon('chevron', 'nav__chevron') }}</button>
         {% if ws %}
           {{ nav_item(url_for('knowledge.explorer', ws_uuid=ws.uuid), 'compass', 'Explorador', ep in ('knowledge.explorer', 'knowledge.entity')) }}
           {{ nav_item(url_for('knowledge.people', ws_uuid=ws.uuid), 'users', 'Personas y equipos', ep == 'knowledge.people') }}
@@ -57,7 +60,9 @@
           {{ nav_item(none, 'list', 'Procedimientos') }}
           {{ nav_item(none, 'inbox', 'Pendientes') }}
         {% endif %}
-        <p class="nav__group">Mi espacio</p>
+        </div>
+        <div class="nav__section" data-nav-section="personal">
+        <button class="nav__group" type="button" data-nav-toggle aria-expanded="true">Mi espacio{{ icon('chevron', 'nav__chevron') }}</button>
         {% if ws %}
           {{ nav_item(url_for('personal.favorites', ws_uuid=ws.uuid), 'star', 'Favoritos', ep == 'personal.favorites') }}
           {{ nav_item(url_for('personal.notes', ws_uuid=ws.uuid), 'note', 'Mis notas', ep == 'personal.notes') }}
@@ -69,10 +74,14 @@
           {{ nav_item(none, 'book', 'Aprendizaje') }}
           {{ nav_item(none, 'help', 'Sin resolver') }}
         {% endif %}
-        <p class="nav__group">General</p>
+        </div>
+        <div class="nav__section" data-nav-section="general">
+        <button class="nav__group" type="button" data-nav-toggle aria-expanded="true">General{{ icon('chevron', 'nav__chevron') }}</button>
+        {% if ws %}{{ nav_item(url_for('skills.index', ws_uuid=ws.uuid), 'sparkles', 'Habilidades', ep and (ep.startswith('skills.') or ep.startswith('diagrams.'))) }}{% endif %}
         {{ nav_item(url_for('global_search.index'), 'globe', 'Búsqueda global', ep == 'global_search.index') }}
         {{ nav_item(url_for('workspaces.index'), 'folder', 'Espacios de trabajo', ep in ('workspaces.index', 'workspaces.create', 'workspaces.edit', 'workspaces.delete')) }}
         {{ nav_item(url_for('system.settings_page'), 'settings', 'Configuración', ep == 'system.settings_page') }}
+        </div>
       </nav>
     </aside>
     <div class="backdrop" x-on:click="close" aria-hidden="true"></div>

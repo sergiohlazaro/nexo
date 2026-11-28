@@ -9,6 +9,8 @@
     <h1 class="page-header__title">¿Cómo se hace «{{ procedure.name }}»?</h1>
   </div>
   <div class="page-header__actions">
+    <a class="btn" href="{{ url_for('diagrams.procedure', ws_uuid=current_ws.uuid, entity_id=procedure.id) }}">{{ icon('workflow') }}Diagrama</a>
+    <a class="btn btn--ghost" href="{{ url_for('skills.export_markdown', ws_uuid=current_ws.uuid, kind='guia', target_id=procedure.id) }}">{{ icon('upload') }}Exportar</a>
     <a class="btn btn--ghost" href="{{ url_for('knowledge.entity', ws_uuid=current_ws.uuid, entity_id=procedure.id) }}">Ficha</a>
   </div>
 </header>

@@ -1,3 +1,4 @@
+import re
 import stat
 
 from conftest import create_workspace
@@ -112,3 +113,13 @@ def test_workspace_with_old_schema_is_not_opened_until_migrated(app, client):
     assert client.get(f"/w/{ws}/").status_code == 200
     backups = list(ws_root(app, ws).glob("workspace.db.pre-*"))
     assert backups, "debe quedar copia previa a la migración"
+
+
+def test_sidebar_groups_are_collapsible_without_inline_scripts(client):
+    ws = create_workspace(client)
+    html = client.get(f"/w/{ws}/documentos").get_data(as_text=True)
+    sections = re.findall(r'data-nav-section="([a-z]+)"', html)
+    assert sections == ["espacio", "conocimiento", "personal", "general"]
+    assert html.count("data-nav-toggle") == 4
+    assert 'aria-expanded="true"' in html
+    assert "<script>" not in html and " onclick=" not in html
