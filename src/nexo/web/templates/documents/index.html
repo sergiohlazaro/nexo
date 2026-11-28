@@ -2,7 +2,9 @@
 {% from "components.html" import icon, page_header, csrf %}
 {% block title %}Documentos · {{ current_ws.name }}{% endblock %}
 {% block content %}
-{{ page_header('Documentos', current_ws.name) }}
+{% call page_header('Documentos', current_ws.name) %}
+  <a class="btn" href="{{ url_for('documents.compare_view', ws_uuid=current_ws.uuid) }}">{{ icon('diff') }}Comparar</a>
+{% endcall %}
 
 {% if current_ws.status == 'active' %}
 <form class="dropzone" method="post" enctype="multipart/form-data"

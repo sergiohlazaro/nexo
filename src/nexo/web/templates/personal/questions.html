@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% block title %}Preguntas sin resolver · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{{ page_header('Preguntas sin resolver', 'Preguntas al asistente para las que no había documentación suficiente. Indican qué falta documentar.') }}
+{% if questions %}
+<section class="card">
+  <ul class="list">
+    {% for q in questions %}
+    <li class="list__item">
+      <a class="list__link" href="{{ url_for('assistant.show', ws_uuid=current_ws.uuid, conversation_id=q.conversation_id) }}#m{{ q.message_id }}">{{ icon('help') }}<span class="list__text">{{ q.question }}</span></a>
+      <span class="muted hide-sm">{{ q.asked_at | fecha }}</span>
+      <form method="post" action="{{ url_for('personal.resolve_question', ws_uuid=current_ws.uuid, message_id=q.message_id) }}">{{ csrf() }}<button class="btn btn--small" type="submit">{{ icon('check') }}Resuelta</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<section class="card empty">{{ icon('check', 'empty__icon') }}<p>No hay preguntas sin resolver.</p></section>
+{% endif %}
+{% endblock %}

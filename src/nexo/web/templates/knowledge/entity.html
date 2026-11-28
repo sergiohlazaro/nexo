@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "components.html" import icon, csrf %}
 {% from "knowledge/_macros.html" import fact, type_badge with context %}
+{% from "personal/_macros.html" import fav_button, notes_block with context %}
 {% block title %}{{ entity.name }} · {{ current_ws.name }}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -9,6 +10,8 @@
     <h1 class="page-header__title">{{ entity.name }}</h1>
   </div>
   <div class="page-header__actions">
+    {% if entity.type == 'procedimiento' %}<a class="btn btn--primary" href="{{ url_for('guides.show', ws_uuid=current_ws.uuid, entity_id=entity.id) }}">{{ icon('list') }}Ver guía</a>{% endif %}
+    {{ fav_button('entity', entity.id, is_favorite) }}
     <a class="btn btn--ghost" href="{{ url_for('knowledge.explorer', ws_uuid=current_ws.uuid) }}">Explorador</a>
   </div>
 </header>
@@ -38,6 +41,7 @@
   </div>
 
   <aside class="stack">
+    {{ notes_block('entity', entity.id, notes) }}
     <section class="card">
       <h2 class="card__title">Leyenda</h2>
       <ul class="kn-legend">

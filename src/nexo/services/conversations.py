@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from nexo.ai.provider import EmbeddingProvider, LLMProvider
 from nexo.rag import orchestrator
+from nexo.services import personal
 from nexo.storage.db import utcnow
 from nexo.storage.workspace_models import (
     Chunk,
@@ -56,7 +57,10 @@ def ask(
     session.add(Message(conversation=conversation, role="user", content=question))
     session.flush()
 
-    result = orchestrator.answer(session, question, embedder, llm)
+    if personal.is_learning_question(question):
+        result = _learning_answer(session)  # answered from the user's own records only
+    else:
+        result = orchestrator.answer(session, question, embedder, llm)
     content = (
         "\n".join(s["text"] for s in result.statements) if result.statements else result.message
     )
@@ -84,6 +88,30 @@ def ask(
     return conversation, reply
 
 
+def _learning_answer(session: Session) -> orchestrator.Answer:
+    items = personal.learning_items(session, status="pending")
+    if not items:
+        return orchestrator.Answer(
+            status="personal",
+            message="No tienes pendientes de aprendizaje registrados en este espacio. Puedes "
+            "añadirlos en «Aprendizaje».",
+        )
+    return orchestrator.Answer(
+        status="personal",
+        message="Estos son tus pendientes de aprendizaje, tal como los has registrado:",
+        personal=[
+            {
+                "title": item.title,
+                "notes": item.notes,
+                "target_kind": item.target_kind,
+                "target_id": item.target_id,
+                "label": personal.target_label(session, item.target_kind, item.target_id),
+            }
+            for item in items
+        ],
+    )
+
+
 def payload(message: Message) -> dict[str, Any]:
     try:
         data = json.loads(message.payload_json or "{}")
@@ -107,5 +135,6 @@ def live_chunk_ids(session: Session, chunk_ids: set[int]) -> set[int]:
 
 
 def delete(session: Session, conversation: Conversation) -> None:
+    personal.forget_target(session, "conversation", conversation.id)
     session.delete(conversation)
     session.commit()

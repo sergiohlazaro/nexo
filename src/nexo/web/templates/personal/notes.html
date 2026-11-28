@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% block title %}Mis notas · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{{ page_header('Mis notas', 'Notas personales de ' ~ current_ws.name ~ '. No son conocimiento corporativo ni fuentes del asistente.') }}
+<section class="card note-block">
+  <form class="note-block__form" method="post" action="{{ url_for('personal.create_note', ws_uuid=current_ws.uuid) }}">
+    {{ csrf() }}<input type="hidden" name="target_kind" value="none">
+    <label class="visually-hidden" for="free-note">Nueva nota</label>
+    <textarea id="free-note" name="text" rows="2" maxlength="5000" required placeholder="Escribe una nota…"></textarea>
+    <button class="btn btn--small" type="submit">{{ icon('plus') }}Guardar nota</button>
+  </form>
+</section>
+{% if notes %}
+<div class="note-list">
+  {% for note, label in notes %}
+  <article class="note--personal">
+    <p class="note--personal__about">{% if note.target_kind == 'none' %}Nota suelta{% elif label %}Sobre <a href="{{ target_url(current_ws.uuid, note.target_kind, note.target_id) }}">{{ label }}</a>{% else %}Sobre un elemento eliminado{% endif %}</p>
+    <details class="note-edit">
+      <summary class="note--personal__text">{{ note.text }}</summary>
+      <form class="note-block__form" method="post" action="{{ url_for('personal.edit_note', ws_uuid=current_ws.uuid, note_id=note.id) }}">
+        {{ csrf() }}
+        <label class="visually-hidden" for="edit-{{ note.id }}">Editar nota</label>
+        <textarea id="edit-{{ note.id }}" name="text" rows="3" maxlength="5000" required>{{ note.text }}</textarea>
+        <button class="btn btn--small" type="submit">{{ icon('check') }}Guardar</button>
+      </form>
+    </details>
+    <div class="note--personal__meta">{{ note.updated_at | fecha }}
+      <form method="post" action="{{ url_for('personal.delete_note', ws_uuid=current_ws.uuid, note_id=note.id) }}" data-confirm="¿Eliminar esta nota?">{{ csrf() }}<button class="link-button" type="submit">Eliminar</button></form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card empty">{{ icon('note', 'empty__icon') }}<p>No tienes notas en este espacio.</p></section>
+{% endif %}
+{% endblock %}

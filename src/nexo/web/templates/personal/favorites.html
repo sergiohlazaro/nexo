@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header %}
+{% block title %}Favoritos · {{ current_ws.name }}{% endblock %}
+{% set labels = {'document': ('Documentos', 'file'), 'entity': ('Conocimiento', 'compass'), 'conversation': ('Conversaciones', 'sparkles')} %}
+{% block content %}
+{{ page_header('Favoritos', 'Accesos rápidos de ' ~ current_ws.name ~ '.') }}
+{% if favorites %}
+<div class="grid-2">
+  {% for kind, (title, ic) in labels.items() %}
+  {% set items = favorites | selectattr('kind', 'equalto', kind) | list %}
+  {% if items %}
+  <section class="card">
+    <h2 class="card__title">{{ title }}</h2>
+    <ul class="list">
+      {% for fav in items %}
+      <li class="list__item"><a class="list__link" href="{{ target_url(current_ws.uuid, fav.kind, fav.id) }}">{{ icon(ic) }}<span class="list__text">{{ fav.label }}</span></a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% endfor %}
+</div>
+{% else %}
+<section class="card empty">{{ icon('star', 'empty__icon') }}<p>Aún no tienes favoritos. Márcalos con la estrella en documentos, fichas y conversaciones.</p></section>
+{% endif %}
+{% endblock %}

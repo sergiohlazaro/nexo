@@ -194,6 +194,7 @@ class Message(WorkspaceBase):
     payload_json: Mapped[str] = mapped_column(Text, default="{}")
     model: Mapped[str] = mapped_column(String(120), default="")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    resolved_at: Mapped[datetime | None]
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
     citations: Mapped[list[Citation]] = relationship(
@@ -286,3 +287,59 @@ class Conflict(WorkspaceBase):
 
     assertion_a: Mapped[Assertion] = relationship(foreign_keys=[assertion_a_id], lazy="joined")
     assertion_b: Mapped[Assertion] = relationship(foreign_keys=[assertion_b_id], lazy="joined")
+
+
+class PersonalNote(WorkspaceBase):
+    """Personal knowledge of the user: never corporate, never an assistant source."""
+
+    __tablename__ = "personal_note"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target_kind: Mapped[str] = mapped_column(String(16), default="none")
+    target_id: Mapped[int | None]
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class Favorite(WorkspaceBase):
+    __tablename__ = "favorite"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    target_id: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class LearningItem(WorkspaceBase):
+    __tablename__ = "learning_item"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(12), default="pending")
+    target_kind: Mapped[str] = mapped_column(String(16), default="none")
+    target_id: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    learned_at: Mapped[datetime | None]
+
+
+class ProcedureStep(WorkspaceBase):
+    __tablename__ = "procedure_step"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    procedure_id: Mapped[int] = mapped_column(
+        ForeignKey("entity.id", ondelete="CASCADE"), index=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    origin: Mapped[str] = mapped_column(String(12))  # extracted | own
+    review_status: Mapped[str] = mapped_column(String(12), default="pending")
+    document_id: Mapped[int | None]
+    version_id: Mapped[int | None]
+    chunk_id: Mapped[int | None]
+    quote: Mapped[str] = mapped_column(Text, default="")
+    page: Mapped[int | None]
+    section_path: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)

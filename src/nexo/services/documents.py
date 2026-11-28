@@ -294,6 +294,9 @@ def delete_document(handle: WorkspaceHandle, session: Session, document: Documen
     from nexo.knowledge.service import mark_obsolete_for_versions
 
     mark_obsolete_for_versions(session, version_ids)
+    from nexo.services.personal import forget_target
+
+    forget_target(session, "document", document.id)
     session.commit()
     for version in document.versions:
         storage.remove(handle.files_dir, version.sha256)

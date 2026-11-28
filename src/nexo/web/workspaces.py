@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 
-from nexo.services import access, audit, documents, workspaces
+from nexo.services import access, audit, documents, personal, workspaces
 from nexo.services.workspaces import WorkspaceError
 from nexo.web.helpers import nexo, workspace_view
 
@@ -86,6 +86,8 @@ def dashboard(workspace, handle, _db):  # type: ignore[no-untyped-def]
         "dashboard.html",
         stats=workspaces.stats(handle),
         embedding_model=ctx.embedder.model if ctx.embedder is not None else None,
+        favorites=personal.favorites(_db)[:6],
+        learning_pending=len(personal.learning_items(_db, status="pending")),
     )
 
 

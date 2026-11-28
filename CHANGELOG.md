@@ -5,6 +5,23 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Fase 5 — 28-11-2026 — Productividad diaria
+
+#### Añadido
+
+- Migración `w0005`: notas personales, favoritos, pendientes de aprendizaje, pasos de
+  procedimiento y preguntas resueltas.
+- «Mi espacio»: notas (en documentos, entidades o sueltas), favoritos (documentos, entidades,
+  conversaciones), aprendizaje y preguntas sin resolver; lo personal tiene estilo propio y no
+  es fuente del asistente.
+- «¿Qué tengo pendiente de aprender?» se responde solo con los pendientes registrados, sin
+  modelo.
+- Guías de procedimiento: pasos propuestos desde un documento con cita literal verificada
+  (pendientes de revisión), pasos propios, reordenación, responsables, herramientas y
+  documentos de referencia.
+- Comparación determinista de documentos o versiones por apartados.
+- Búsqueda entre espacios explícita, autorizada por espacio y auditada sin el texto buscado.
+
 ### Fase 4 — 27-11-2026 — Base de conocimiento
 
 #### Añadido

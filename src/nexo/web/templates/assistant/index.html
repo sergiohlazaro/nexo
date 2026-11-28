@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components.html" import icon, csrf %}
+{% from "personal/_macros.html" import fav_button with context %}
 {% block title %}Asistente · {{ current_ws.name }}{% endblock %}
 {% block content_class %}content--wide{% endblock %}
 
@@ -23,6 +24,17 @@
         {% endfor %}
       </ol>
       {% endif %}
+    {% elif status == 'personal' %}
+      <p class="reply__text">{{ data.get('message') }}</p>
+      {% if data.get('personal') %}
+      <ul class="personal-list">
+        {% for item in data.personal %}
+        {% set url = target_url(current_ws.uuid, item.target_kind, item.target_id) %}
+        <li>{{ item.title }}{% if item.notes %} <span class="muted">— {{ item.notes }}</span>{% endif %}{% if url %} · <a href="{{ url }}">{{ item.label or 'referencia' }}</a>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <p class="note__hint personal-tag">{{ icon('book') }}Registrado por ti en «<a href="{{ url_for('personal.learning', ws_uuid=current_ws.uuid) }}">Aprendizaje</a>»; no procede de los documentos.</p>
     {% elif data.get('message') or msg.content %}
       {% set problem = status in ('ai_unavailable', 'invalid_response') %}
       <p class="reply__notice{% if problem %} reply__notice--problem{% endif %}">{{ icon('alert' if problem else 'info') }}<span>{{ data.get('message') or msg.content }}</span></p>
@@ -116,7 +128,10 @@
         <p class="chat__sub">{{ current_ws.name }} · respuestas solo con sus documentos</p>
       </div>
       {% if conversation %}
+      <div class="chat__bar-actions">
+      {{ fav_button('conversation', conversation.id, is_favorite) }}
       <form method="post" action="{{ url_for('assistant.delete', ws_uuid=current_ws.uuid, conversation_id=conversation.id) }}" data-confirm="¿Eliminar esta conversación y su historial?">{{ csrf() }}<button class="btn btn--icon btn--ghost btn--danger" type="submit" aria-label="Eliminar conversación" title="Eliminar conversación">{{ icon('trash') }}</button></form>
+      </div>
       {% endif %}
     </header>
 

@@ -13,7 +13,10 @@ def register(app: Flask) -> None:
         auth,
         documents,
         errors,
+        global_search,
+        guides,
         knowledge,
+        personal,
         search,
         security,
         system,
@@ -38,5 +41,16 @@ def register(app: Flask) -> None:
 
     security.init_app(app)
     errors.init_app(app)
-    for module in (auth, workspaces, documents, search, assistant, knowledge, system):
+    for module in (
+        auth,
+        workspaces,
+        documents,
+        search,
+        assistant,
+        knowledge,
+        personal,
+        guides,
+        global_search,
+        system,
+    ):
         app.register_blueprint(module.bp)

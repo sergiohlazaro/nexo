@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% block title %}Aprendizaje · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{{ page_header('Pendientes de aprendizaje', 'Lo que tú decides aprender en ' ~ current_ws.name ~ '. El asistente responde «¿Qué tengo pendiente de aprender?» solo con esta lista.') }}
+<section class="card">
+  <form class="form learning-form" method="post" action="{{ url_for('personal.create_learning', ws_uuid=current_ws.uuid) }}">
+    {{ csrf() }}<input type="hidden" name="target_kind" value="none">
+    <div class="field"><label for="ltitle">Qué quieres aprender</label><input id="ltitle" name="title" required maxlength="200" placeholder="p. ej. Cómo funciona el circuito de excepciones"></div>
+    <div class="field"><label for="lnotes">Notas</label><input id="lnotes" name="notes" maxlength="5000" placeholder="Opcional"></div>
+    <div class="form__actions"><button class="btn btn--primary" type="submit">{{ icon('plus') }}Añadir</button></div>
+  </form>
+  <p class="hint">También puedes añadir pendientes desde la ficha de un documento o de una entidad.</p>
+</section>
+{% if items %}
+<ul class="learning">
+  {% for item in items %}
+  <li class="learning__item{% if item.status == 'learned' %} is-done{% endif %}">
+    <form method="post" action="{{ url_for('personal.learned', ws_uuid=current_ws.uuid, item_id=item.id) }}">{{ csrf() }}<button class="learning__check" type="submit" aria-pressed="{{ 'true' if item.status == 'learned' else 'false' }}" title="{{ 'Marcar como pendiente' if item.status == 'learned' else 'Marcar como aprendido' }}">{{ icon('check') }}</button></form>
+    <div class="learning__body">
+      <p class="learning__title">{{ item.title }}</p>
+      {% if item.notes %}<p class="learning__notes">{{ item.notes }}</p>{% endif %}
+      {% set url = target_url(current_ws.uuid, item.target_kind, item.target_id) %}
+      {% if url %}<a class="learning__link" href="{{ url }}">{{ icon('external') }}Ver referencia</a>{% endif %}
+    </div>
+    <span class="badge {{ 'badge--success' if item.status == 'learned' else 'badge--muted' }}">{{ 'Aprendido' if item.status == 'learned' else 'Pendiente' }}</span>
+    <form method="post" action="{{ url_for('personal.delete_learning', ws_uuid=current_ws.uuid, item_id=item.id) }}" data-confirm="¿Eliminar este pendiente?">{{ csrf() }}<button class="btn btn--icon btn--ghost btn--danger" type="submit" aria-label="Eliminar">{{ icon('trash') }}</button></form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<section class="card empty">{{ icon('book', 'empty__icon') }}<p>No hay pendientes de aprendizaje registrados.</p></section>
+{% endif %}
+{% endblock %}

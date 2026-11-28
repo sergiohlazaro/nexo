@@ -6,9 +6,10 @@ conocimiento navegable (personas, equipos, responsabilidades, procesos y procedi
 responde preguntas en español **siempre con citas verificables**. Indica qué está documentado,
 qué falta y qué puede haber quedado desactualizado.
 
-> Estado: **Fase 4** implementada: espacios, repositorio documental (PDF, DOCX, Markdown,
-> TXT), búsqueda híbrida, asistente con citas verificables y base de conocimiento
-> (personas, equipos, procesos) con revisión. Ver [`ROADMAP.md`](ROADMAP.md).
+> Estado: **Fase 5** implementada: espacios, repositorio documental (PDF, DOCX, Markdown,
+> TXT), búsqueda híbrida, asistente con citas verificables, base de conocimiento con
+> revisión, guías de procedimiento, memoria personal, comparación de documentos y búsqueda
+> entre espacios. Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Características previstas
 
@@ -76,13 +77,14 @@ worker. Si LM Studio no está en marcha, NEXO funciona en modo documental.
 | `uv run python tests/rag_eval/run_eval.py` | Evaluación del asistente (`tests/rag_eval/REPORT.md`) |
 | `uv run ruff check src tests` | Lint |
 
-### Limitaciones conocidas (Fase 4)
+### Limitaciones conocidas (Fase 5)
 
 - Formatos: PDF, Word (.docx), Markdown y TXT en UTF-8. Sin XLSX, PPTX, CSV ni EML todavía.
 - No se detectan los cambios entre versiones (previsto en la Fase 6).
 - El asistente responde cada pregunta por separado (no usa el historial de la conversación).
 - La extracción de conocimiento se lanza a mano (por documento o espacio) y todo lo extraído
-  queda pendiente de revisión; los pasos ordenados de procedimiento llegan en la Fase 5.
+  queda pendiente de revisión, igual que los pasos de guía propuestos.
+- Lo personal (notas, pasos propios, pendientes de aprendizaje) nunca es fuente del asistente.
 - Con una GTX 1050 una respuesta tarda unos 10–30 s; necesita LM Studio con los modelos de
   `.env.example` (o `NEXO_LLM_AUTOLOAD=true` para que se carguen solos).
 - Los PDF escaneados no tienen texto (sin OCR): quedan como «Completado con advertencias».

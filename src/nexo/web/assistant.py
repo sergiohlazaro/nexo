@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from nexo.services import conversations
+from nexo.services import conversations, personal
 from nexo.services.conversations import QuestionError
 from nexo.storage.workspace_models import Conversation
 from nexo.web.helpers import nexo, workspace_view
@@ -29,6 +29,8 @@ def _render(db, conversation):  # type: ignore[no-untyped-def]
         live_chunks=conversations.live_chunk_ids(db, cited),
         ai_configured=ctx.llm is not None,
         chat_model=ctx.llm.chat_model if ctx.llm is not None else "",
+        is_favorite=bool(conversation)
+        and personal.is_favorite(db, "conversation", conversation.id),
     )
 
 

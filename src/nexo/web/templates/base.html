@@ -57,7 +57,20 @@
           {{ nav_item(none, 'list', 'Procedimientos') }}
           {{ nav_item(none, 'inbox', 'Pendientes') }}
         {% endif %}
+        <p class="nav__group">Mi espacio</p>
+        {% if ws %}
+          {{ nav_item(url_for('personal.favorites', ws_uuid=ws.uuid), 'star', 'Favoritos', ep == 'personal.favorites') }}
+          {{ nav_item(url_for('personal.notes', ws_uuid=ws.uuid), 'note', 'Mis notas', ep == 'personal.notes') }}
+          {{ nav_item(url_for('personal.learning', ws_uuid=ws.uuid), 'book', 'Aprendizaje', ep == 'personal.learning') }}
+          {{ nav_item(url_for('personal.questions', ws_uuid=ws.uuid), 'help', 'Sin resolver', ep == 'personal.questions') }}
+        {% else %}
+          {{ nav_item(none, 'star', 'Favoritos') }}
+          {{ nav_item(none, 'note', 'Mis notas') }}
+          {{ nav_item(none, 'book', 'Aprendizaje') }}
+          {{ nav_item(none, 'help', 'Sin resolver') }}
+        {% endif %}
         <p class="nav__group">General</p>
+        {{ nav_item(url_for('global_search.index'), 'globe', 'Búsqueda global', ep == 'global_search.index') }}
         {{ nav_item(url_for('workspaces.index'), 'folder', 'Espacios de trabajo', ep in ('workspaces.index', 'workspaces.create', 'workspaces.edit', 'workspaces.delete')) }}
         {{ nav_item(url_for('system.settings_page'), 'settings', 'Configuración', ep == 'system.settings_page') }}
       </nav>

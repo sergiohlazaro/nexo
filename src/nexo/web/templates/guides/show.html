@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, csrf %}
+{% from "knowledge/_macros.html" import entity_link, type_badge with context %}
+{% block title %}Guía: {{ procedure.name }} · {{ current_ws.name }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="kn-eyebrow">{{ type_badge('procedimiento') }}<span class="muted">Guía de trabajo</span></p>
+    <h1 class="page-header__title">¿Cómo se hace «{{ procedure.name }}»?</h1>
+  </div>
+  <div class="page-header__actions">
+    <a class="btn btn--ghost" href="{{ url_for('knowledge.entity', ws_uuid=current_ws.uuid, entity_id=procedure.id) }}">Ficha</a>
+  </div>
+</header>
+
+<div class="kn-entity">
+  <section class="card">
+    <h2 class="card__title">Pasos</h2>
+    {% if steps %}
+    <ol class="steps">
+      {% for step in steps %}
+      <li class="step step--{{ step.origin }} step--{{ step.review_status }}">
+        <div class="step__head">
+          <span class="step__text">{{ step.text }}</span>
+          {% if step.origin == 'own' %}<span class="origin origin--manual">Paso propio</span>
+          {% elif step.review_status == 'pending' %}<span class="badge badge--muted">Pendiente</span>
+          {% else %}<span class="badge badge--success">Verificado</span>{% endif %}
+        </div>
+        {% if step.quote %}
+        <blockquote class="step__quote">«{{ step.quote }}» <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=step.document_id, version=step.version_id) }}#f{{ step.chunk_id }}">{{ icon('file') }}fuente{% if step.page %} · pág. {{ step.page }}{% endif %}</a></blockquote>
+        {% endif %}
+        <div class="step__actions">
+          <form method="post" action="{{ url_for('guides.move_up', ws_uuid=current_ws.uuid, step_id=step.id) }}">{{ csrf() }}<button class="btn btn--icon btn--ghost btn--small" type="submit" aria-label="Subir" title="Subir"{% if loop.first %} disabled{% endif %}>↑</button></form>
+          <form method="post" action="{{ url_for('guides.move_down', ws_uuid=current_ws.uuid, step_id=step.id) }}">{{ csrf() }}<button class="btn btn--icon btn--ghost btn--small" type="submit" aria-label="Bajar" title="Bajar"{% if loop.last %} disabled{% endif %}>↓</button></form>
+          {% if step.origin == 'extracted' and step.review_status == 'pending' and current_ws.status == 'active' %}
+          <form method="post" action="{{ url_for('guides.verify', ws_uuid=current_ws.uuid, step_id=step.id) }}">{{ csrf() }}<button class="btn btn--small" type="submit">{{ icon('check') }}Verificar</button></form>
+          <form method="post" action="{{ url_for('guides.reject', ws_uuid=current_ws.uuid, step_id=step.id) }}">{{ csrf() }}<button class="btn btn--small btn--ghost btn--danger" type="submit">Rechazar</button></form>
+          {% elif step.origin == 'own' %}
+          <form method="post" action="{{ url_for('guides.delete', ws_uuid=current_ws.uuid, step_id=step.id) }}" data-confirm="¿Eliminar este paso propio?">{{ csrf() }}<button class="btn btn--small btn--ghost btn--danger" type="submit">Eliminar</button></form>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="muted">Aún no hay pasos. Propónlos desde un documento o añade los tuyos.</p>
+    {% endif %}
+
+    <form class="note-block__form step-add" method="post" action="{{ url_for('guides.add_own', ws_uuid=current_ws.uuid, entity_id=procedure.id) }}">
+      {{ csrf() }}
+      <label class="visually-hidden" for="own-step">Nuevo paso propio</label>
+      <input id="own-step" name="text" maxlength="500" required placeholder="Añade un paso propio (solo para ti)…">
+      <button class="btn btn--small" type="submit">{{ icon('plus') }}Añadir</button>
+    </form>
+  </section>
+
+  <aside class="stack">
+    {% if current_ws.status == 'active' and ai_configured and context.candidate_documents %}
+    <section class="card">
+      <h2 class="card__title">Proponer pasos</h2>
+      <form class="form" method="post" action="{{ url_for('guides.propose', ws_uuid=current_ws.uuid, entity_id=procedure.id) }}" data-busy="Leyendo el documento y proponiendo pasos…">
+        {{ csrf() }}
+        <div class="field">
+          <label for="document_id">Desde el documento</label>
+          <select id="document_id" name="document_id">
+            {% for d in context.candidate_documents %}<option value="{{ d.id }}"{% if d in context.documents %} selected{% endif %}>{{ d.title }}</option>{% endfor %}
+          </select>
+        </div>
+        <p class="hint" data-busy-text aria-live="polite">Cada paso propuesto lleva una cita literal del documento y queda pendiente de tu revisión.</p>
+        <div class="form__actions"><button class="btn btn--primary" type="submit">{{ icon('sparkles') }}Proponer</button></div>
+      </form>
+    </section>
+    {% endif %}
+    <section class="card">
+      <h2 class="card__title">Responsables y aprobaciones</h2>
+      {% if context.owners %}
+      <ul class="gap__list">{% for label, who in context.owners %}<li><span class="muted">{{ label }}:</span> {{ entity_link(who) }}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">Sin responsables verificados.</p>{% endif %}
+    </section>
+    <section class="card">
+      <h2 class="card__title">Herramientas</h2>
+      {% if context.tools %}
+      <ul class="gap__list">{% for tool in context.tools %}<li>{{ entity_link(tool) }}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">Sin herramientas verificadas.</p>{% endif %}
+    </section>
+    <section class="card">
+      <h2 class="card__title">Documentos de referencia</h2>
+      {% if context.documents %}
+      <ul class="gap__list">{% for d in context.documents %}<li><a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=d.id) }}">{{ d.title }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="muted">Ninguno todavía.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

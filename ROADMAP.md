@@ -1,7 +1,7 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 4 — implementada, evaluada y revisada en el navegador el 27-11-2026** (ver §4.1).
-Siguiente paso: Fase 5 (memoria personal, notas, favoritos, guías con pasos, pendientes de aprendizaje).
+**Fase actual: 5 — implementada y revisada en el navegador el 28-11-2026** (ver §4.1).
+Siguiente paso: Fase 6 (habilidades, procesamiento incremental, cambios entre versiones con IA, diagramas, parsing aislado).
 
 ## 1. Fases
 
@@ -12,7 +12,7 @@ Siguiente paso: Fase 5 (memoria personal, notas, favoritos, guías con pasos, pe
 | 2 | Repositorio documental: carga, validación, worker, extracción, fragmentación, FTS5, visor, duplicados, versiones, eliminación | ✅ Hecha (27-11-2026). Fuera de alcance: cambios entre versiones (Fase 6) |
 | 3 | IA: adaptador, embeddings, `sqlite-vec`, búsqueda híbrida, RAG con citas validadas, historial, evaluación | ✅ Hecha (27-11-2026) |
 | 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ✅ Hecha (27-11-2026). Los pasos ordenados de procedimiento pasan a la Fase 5 |
-| 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ⏳ Pendiente |
+| 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ✅ Hecha (28-11-2026) |
 | 6 | Agentes y habilidades, procesamiento incremental, cambios entre versiones, diagramas, parsing aislado | ⏳ Pendiente |
 | 7 | Conectores, importación/exportación, copias de seguridad, SQLCipher, rendimiento, systemd | ⏳ Pendiente |
 
@@ -148,6 +148,26 @@ pasos ordenados de procedimiento quedan para la Fase 5 (guías de trabajo).
 | 4.14 | Explorador y páginas de Personas y equipos, Procesos y Procedimientos navegables, con buscador y contadores reales | [A] + [M] |
 | 4.15 | Calidad de la extracción medida con el modelo real sobre el corpus sintético: hechos esperados encontrados y propuestas descartadas por el validador | [L] informe |
 
+### Fase 5 — Productividad diaria
+
+Lo personal (notas, pasos propios, pendientes de aprendizaje) nunca se convierte en
+conocimiento corporativo ni se usa como fuente del asistente; se muestra siempre
+diferenciado. La comparación de documentos es determinista (sin IA).
+
+| # | Criterio | Verificación |
+|---|---|---|
+| 5.1 | Notas personales en un documento, una entidad o sueltas: crear, editar y borrar; se muestran con estilo distinto y no aparecen como fuentes del asistente | [A] + [M] |
+| 5.2 | Favoritos de documentos, entidades y conversaciones: marcar, desmarcar y verlos en una página y en el inicio | [A] |
+| 5.3 | Pendientes de aprendizaje registrados por el usuario: crear, marcar como aprendido, enlazar con un documento o entidad | [A] |
+| 5.4 | «¿Qué tengo pendiente de aprender?» en el asistente responde solo con los pendientes registrados, sin llamar al modelo; si no hay, lo dice | [A] |
+| 5.5 | Las preguntas del asistente sin evidencia aparecen en «Preguntas sin resolver» y en «Pendientes de revisión»; se pueden marcar como resueltas | [A] |
+| 5.6 | Guía de un procedimiento: pasos propuestos desde un documento por el modelo, cada uno con cita literal presente en el documento; nacen pendientes y se verifican o rechazan; pasos inventados se descartan | [A] modelo simulado; [L] modelo real |
+| 5.7 | Pasos propios del usuario en la guía, diferenciados de los corporativos; reordenables | [A] + [M] |
+| 5.8 | La guía reúne pasos, responsables y aprobaciones (hechos verificados) y documentos de referencia | [A] |
+| 5.9 | Comparar dos documentos o dos versiones muestra por apartados qué se añadió, eliminó o cambió | [A] |
+| 5.10 | Búsqueda entre espacios: solo en los espacios que el usuario marque y a los que pertenece; cada resultado indica su espacio; queda registrada en la auditoría sin el texto de la consulta | [A] |
+| 5.11 | Aislamiento: notas, favoritos, pendientes y guías de un espacio no son accesibles desde otro | [A] |
+
 ### 4.1. Estado de los criterios (27-11-2026)
 
 Ejecución: `uv run pytest` → **82 pruebas en verde** (incluida la e2e de `nexo serve`), Ruff
@@ -180,6 +200,11 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 | 4.1–4.14 | ✅ Pruebas automáticas con modelo simulado (`tests/integration/test_knowledge.py`, 14 pruebas) y revisión en Edge (extracción, verificación, rechazo, fichas) |
 | 4.15 | ✅ `tests/rag_eval/KNOWLEDGE_REPORT.md`: 4/9 hechos de referencia; de 11 propuestas aceptadas, 8 correctas; ningún nombre inventado aceptado; ~8,5 s por fragmento |
 
+| Fase 5 | Estado |
+|---|---|
+| 5.1–5.5, 5.7–5.11 | ✅ Pruebas automáticas (`test_personal.py`, `test_guides.py`, `test_compare_global.py`) y revisión en Edge |
+| 5.6 | ✅ Modelo simulado (paso con cita inventada descartado) + modelo real (`tests/llm`, 4 pasos en orden, todos con cita literal) |
+
 ## 5. Incidencias abiertas
 
 - Fase 0: la llamada de prueba a `/v1/embeddings` provocó la carga JIT del modelo de
@@ -205,3 +230,7 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
   múltiples legítimas, que se resuelven con «Las dos son válidas».
 - Pruebas `-m llm`: un fallo intermitente observado una vez (modelo no determinista y GPU
   compartida con el servidor); tres ejecuciones seguidas posteriores en verde.
+- Fase 5: el menú lateral ya es largo y necesita desplazamiento en pantallas bajas; valorar
+  agrupar o plegar secciones.
+- Fase 5: la comparación es por párrafos dentro de cada apartado (sin diferencias palabra a
+  palabra ni resumen con IA, previsto en la Fase 6).

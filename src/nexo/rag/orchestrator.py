@@ -55,6 +55,8 @@ class Answer:
     sources: list[Source] = field(default_factory=list)
     model: str = ""
     retrieval_mode: str = ""
+    # Items registered by the user (e.g. learning to-dos): shown as personal, never cited.
+    personal: list[dict[str, Any]] = field(default_factory=list)
 
     def to_payload(self) -> dict[str, Any]:
         return asdict(self)

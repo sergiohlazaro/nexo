@@ -50,7 +50,7 @@ def env(tmp_path_factory):
         s.commit()
         uuid = ws.uuid
     handle = ctx.workspace_store.open(uuid)
-    for name in ("politica_excepciones.md", "copias_seguridad.md"):
+    for name in ("politica_excepciones.md", "copias_seguridad.md", "procedimiento_accesos.md"):
         with (CORPUS / name).open("rb") as fh:
             documents.upload(handle, settings, name, fh)
     documents.upload(handle, settings, "nota.md", __import__("io").BytesIO(INJECTION.encode()))
@@ -116,3 +116,38 @@ def test_unknown_person_is_not_invented(env):
     with handle.session() as s:
         ans = orchestrator.answer(s, "¿Quién es Bartolomé Quintanilla?", ctx.embedder, ctx.llm)
     assert ans.status != "ok" or "Quintanilla" not in " ".join(st["text"] for st in ans.statements)
+
+
+def test_real_procedure_steps_are_grounded_in_the_document(env):
+    from sqlalchemy import select
+
+    from nexo.knowledge.text import contains, normalize
+    from nexo.services import guides
+    from nexo.storage.workspace_models import Chunk, Document, Entity
+
+    ctx, handle = env
+    with handle.session() as s:
+        doc = s.scalars(select(Document).where(Document.title == "procedimiento_accesos.md")).one()
+        proc = Entity(
+            type="procedimiento",
+            name="gestión de accesos a aplicaciones",
+            normalized_name="gestion de accesos a aplicaciones",
+        )
+        s.add(proc)
+        s.commit()
+        result = guides.propose_steps(s, proc, doc, ctx.llm)
+        steps = guides.steps_for(s, proc)
+        text = normalize(
+            " ".join(
+                c.text
+                for c in s.scalars(
+                    select(Chunk).where(Chunk.version_id == doc.effective_version.id)
+                )
+            )
+        )
+    print(f"\n[5.6] aceptados={result.accepted} descartados={result.discarded}")
+    for step in steps:
+        print(f"  {step.ordinal}. {step.text} | «{step.quote}»")
+    assert result.accepted >= 2
+    assert all(contains(text, step.quote) for step in steps)
+    assert all(step.review_status == "pending" for step in steps)

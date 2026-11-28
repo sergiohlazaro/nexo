@@ -175,6 +175,10 @@ no autorizadas ni HTML activo) y, por separado, el comportamiento del modelo (pr
 | Conocimiento extraído: vocabulario cerrado, nombres y cita presentes en el fragmento, todo nace «pendiente», los rechazos no se repiten (envenenamiento de la base de conocimiento) | `knowledge/extraction.py`, `knowledge/service.py` | `test_validate_fact_requires_names_and_quote_in_fragment`, `test_reextraction_is_idempotent_and_respects_rejections` |
 | Solo el conocimiento **verificado** entra en el contexto del asistente; lo obsoleto o sustituido no | `knowledge/service.structured_chunk_ids` | `test_assistant_context_includes_evidence_of_verified_facts` |
 
+| Lo personal (notas, pasos propios, pendientes de aprendizaje) nunca entra en el contexto del modelo; la respuesta de aprendizaje es determinista | `services/personal.py`, `services/conversations.py` | `test_notes_are_never_assistant_sources`, `test_learning_question_answers_only_from_registered_items` |
+| Pasos de guía propuestos con cita literal comprobada en el documento; nacen pendientes | `services/guides.py` | `test_proposed_steps_are_grounded_pending_and_ordered` |
+| Búsqueda entre espacios explícita, autorizada por espacio y auditada sin el texto buscado | `web/global_search.py` | `test_global_search_only_in_selected_workspaces_and_audited` |
+
 Limitación: la validación comprueba que cada cita existe y pertenece al contexto autorizado,
 no que el fragmento respalde semánticamente la frase (riesgo residual 5).
 

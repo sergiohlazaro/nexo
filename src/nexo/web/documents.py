@@ -14,9 +14,14 @@ from flask import (
 
 from nexo.ingestion.storage import TooLargeError
 from nexo.knowledge import service as knowledge_service
-from nexo.services import audit, documents
+from nexo.services import audit, compare, documents, personal
 from nexo.services.documents import MetadataError
-from nexo.storage.workspace_models import CONFIDENTIALITY, STATUS_PENDING, STATUS_PROCESSING
+from nexo.storage.workspace_models import (
+    CONFIDENTIALITY,
+    STATUS_PENDING,
+    STATUS_PROCESSING,
+    DocumentVersion,
+)
 from nexo.web.helpers import nexo, workspace_view
 
 bp = Blueprint("documents", __name__, url_prefix="/w/<ws_uuid>/documentos")
@@ -119,6 +124,40 @@ def upload(workspace, handle, _db):  # type: ignore[no-untyped-def]
     return redirect(url_for("documents.index", ws_uuid=workspace.uuid))
 
 
+def _live_version(db, raw: str | None):  # type: ignore[no-untyped-def]
+    if raw is None or not raw.isdigit():
+        return None
+    version = db.get(DocumentVersion, int(raw))
+    if version is None or version.document.deleted_at is not None:
+        return None
+    return version
+
+
+@bp.get("/comparar")
+@workspace_view("read")
+def compare_view(workspace, handle, db):  # type: ignore[no-untyped-def]
+    raw_a, raw_b = request.args.get("a"), request.args.get("b")
+    choices = [
+        (v, doc)
+        for doc in documents.list_documents(db)
+        for v in reversed(doc.versions)
+        if v.chunk_count
+    ]
+    comparison = version_a = version_b = None
+    if raw_a is not None or raw_b is not None:
+        version_a, version_b = _live_version(db, raw_a), _live_version(db, raw_b)
+        if version_a is None or version_b is None:
+            abort(404)
+        comparison = compare.compare(db, version_a, version_b)
+    return render_template(
+        "documents/compare.html",
+        choices=choices,
+        comparison=comparison,
+        version_a=version_a,
+        version_b=version_b,
+    )
+
+
 @bp.get("/<int:document_id>")
 @workspace_view("read")
 def detail(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def]
@@ -140,6 +179,8 @@ def detail(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-
         error=None,
         fact_count=knowledge_service.document_assertion_count(db, doc.id),
         ai_configured=nexo().llm is not None,
+        notes=personal.notes_for(db, "document", doc.id),
+        is_favorite=personal.is_favorite(db, "document", doc.id),
     )
 
 
@@ -225,6 +266,8 @@ def metadata(workspace, handle, db, document_id: int):  # type: ignore[no-untype
             error=str(exc),
             fact_count=knowledge_service.document_assertion_count(db, doc.id),
             ai_configured=nexo().llm is not None,
+            notes=personal.notes_for(db, "document", doc.id),
+            is_favorite=personal.is_favorite(db, "document", doc.id),
         ), 400
     flash("Metadatos guardados.", "success")
     return redirect(url_for("documents.detail", ws_uuid=workspace.uuid, document_id=doc.id))

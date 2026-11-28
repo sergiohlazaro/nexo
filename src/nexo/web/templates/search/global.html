@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header %}
+{% block title %}Búsqueda entre espacios{% endblock %}
+{% block content %}
+{{ page_header('Búsqueda entre espacios', 'Busca a la vez en los espacios que marques. Queda registrado en la auditoría (sin el texto buscado).') }}
+<form class="card global-form" method="get">
+  <div class="search-bar">
+    <label class="visually-hidden" for="gq">Términos de búsqueda</label>
+    <span class="search-bar__icon">{{ icon('search') }}</span>
+    <input id="gq" name="q" type="search" value="{{ query }}" placeholder="Nombre, sigla, código…" required>
+    <button class="btn btn--primary" type="submit">Buscar</button>
+  </div>
+  <fieldset class="global-form__spaces">
+    <legend>Espacios en los que buscar</legend>
+    {% for ws in available %}
+    <label class="check"><input type="checkbox" name="espacio" value="{{ ws.uuid }}"{% if ws.uuid in selected %} checked{% endif %}> {{ ws.name }}{% if ws.status == 'archived' %} <span class="muted">(archivado)</span>{% endif %}</label>
+    {% endfor %}
+  </fieldset>
+</form>
+
+{% if missing_selection %}
+<div class="alert alert--warning">{{ icon('alert') }}<span>Marca al menos un espacio: la búsqueda entre espacios nunca se hace por defecto.</span></div>
+{% elif searched %}
+  {% if results %}
+  <ol class="results">
+    {% for ws, hit in results %}
+    <li class="result card">
+      <div class="result__head">
+        <a class="result__title" href="{{ url_for('documents.detail', ws_uuid=ws.uuid, document_id=hit.document_id) }}#f{{ hit.chunk_id }}">{{ icon('file') }}{{ hit.title }}</a>
+        <span class="result__loc">
+          <span class="badge badge--info">{{ icon('folder') }}{{ ws.name }}</span>
+          {% if hit.page %}<span class="badge badge--muted">Página {{ hit.page }}</span>{% endif %}
+          {% if hit.section_path %}<span class="badge badge--muted">{{ hit.section_html }}</span>{% endif %}
+        </span>
+      </div>
+      <p class="result__snippet">{{ hit.snippet }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <section class="card empty">{{ icon('search', 'empty__icon') }}<p>Sin resultados para «{{ query }}» en los espacios marcados.</p></section>
+  {% endif %}
+{% endif %}
+{% endblock %}

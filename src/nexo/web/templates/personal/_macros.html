@@ -1,0 +1,30 @@
+{% from "components.html" import icon, csrf %}
+
+{% macro fav_button(kind, target_id, active) -%}
+<form method="post" action="{{ url_for('personal.toggle_favorite', ws_uuid=current_ws.uuid) }}">
+  {{ csrf() }}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="target_id" value="{{ target_id }}"><input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+  <button class="btn {{ 'btn--fav-on' if active else 'btn--ghost' }}" type="submit" aria-pressed="{{ 'true' if active else 'false' }}" title="{{ 'Quitar de favoritos' if active else 'Añadir a favoritos' }}">{{ icon('star') }}<span class="hide-sm">{{ 'Favorito' if active else 'Favorito' }}</span></button>
+</form>
+{%- endmacro %}
+
+{# Personal notes attached to a document or entity: always visually personal. #}
+{% macro notes_block(kind, target_id, notes) %}
+<section class="card note-block">
+  <h2 class="card__title note-block__title">{{ icon('note') }}Mis notas <span class="note-block__hint">solo para ti · no es conocimiento corporativo</span></h2>
+  {% for note in notes %}
+  <article class="note--personal">
+    <p class="note--personal__text">{{ note.text }}</p>
+    <div class="note--personal__meta">{{ note.updated_at | fecha }}
+      <form method="post" action="{{ url_for('personal.delete_note', ws_uuid=current_ws.uuid, note_id=note.id) }}" data-confirm="¿Eliminar esta nota?">{{ csrf() }}<input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}"><button class="link-button" type="submit">Eliminar</button></form>
+    </div>
+  </article>
+  {% endfor %}
+  <form class="note-block__form" method="post" action="{{ url_for('personal.create_note', ws_uuid=current_ws.uuid) }}">
+    {{ csrf() }}
+    <input type="hidden" name="target_kind" value="{{ kind }}"><input type="hidden" name="target_id" value="{{ target_id }}"><input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+    <label class="visually-hidden" for="note-{{ kind }}">Nueva nota</label>
+    <textarea id="note-{{ kind }}" name="text" rows="2" maxlength="5000" required placeholder="Añade una nota personal…"></textarea>
+    <button class="btn btn--small" type="submit">{{ icon('plus') }}Guardar nota</button>
+  </form>
+</section>
+{% endmacro %}

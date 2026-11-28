@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components.html" import icon, page_header, status_badge, csrf %}
+{% from "personal/_macros.html" import fav_button, notes_block with context %}
 {% block title %}{{ doc.title }}{% endblock %}
 {% set editable = current_ws.status == 'active' %}
 {% set viewing_old = version.id != effective.id %}
@@ -16,6 +17,7 @@
 {% block content %}
 {% call page_header(doc.title, (version.kind | kind_label) ~ (' · ' ~ version.version_label if version.version_label else '')) %}
   <a class="btn" href="{{ original_url }}"{% if version.kind == 'pdf' %} target="_blank" rel="noopener"{% endif %}>{{ icon('external') }}{{ 'Abrir original' if version.kind == 'pdf' else 'Descargar original' }}</a>
+  {{ fav_button('document', doc.id, is_favorite) }}
   <a class="btn btn--ghost" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid) }}">Volver</a>
 {% endcall %}
 
@@ -106,6 +108,7 @@
             <span class="versions__name">{{ v.version_label or ('Versión ' ~ loop.revindex) }}</span>
             <span class="table__sub">{{ v.original_filename }} · {{ v.created_at | fecha }}</span>
           </a>
+          {% if v.id != effective.id and v.chunk_count and effective.chunk_count %}<a class="btn btn--small btn--ghost" href="{{ url_for('documents.compare_view', ws_uuid=current_ws.uuid, a=v.id, b=effective.id) }}" title="Comparar con la vigente">{{ icon('diff') }}<span class="visually-hidden">Comparar con la vigente</span></a>{% endif %}
           {% if v.id == effective.id %}<span class="badge badge--success">Vigente</span>
           {% elif v.superseded_at %}<span class="badge badge--muted">Sustituida</span>
           {% else %}{{ status_badge(v.status) }}{% endif %}
@@ -131,6 +134,8 @@
       </details>
       {% endif %}
     </section>
+
+    {{ notes_block('document', doc.id, notes) }}
 
     <section class="card">
       <h2 class="card__title">Conocimiento</h2>

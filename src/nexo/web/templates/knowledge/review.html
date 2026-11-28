@@ -22,7 +22,7 @@
 <nav class="tabs" aria-label="Vistas">
   <a class="tab{% if view == 'propuestas' %} is-active{% endif %}" href="{{ url_for('knowledge.review', ws_uuid=current_ws.uuid) }}">Propuestas y contradicciones <span>{{ pending | length + conflicts | length }}</span></a>
   <a class="tab{% if view == 'obsoletas' %} is-active{% endif %}" href="{{ url_for('knowledge.review', ws_uuid=current_ws.uuid, vista='obsoletas') }}">Obsoletas <span>{{ obsolete | length }}</span></a>
-  <a class="tab{% if view == 'lagunas' %} is-active{% endif %}" href="{{ url_for('knowledge.review', ws_uuid=current_ws.uuid, vista='lagunas') }}">Lagunas <span>{{ gaps.total }}</span></a>
+  <a class="tab{% if view == 'lagunas' %} is-active{% endif %}" href="{{ url_for('knowledge.review', ws_uuid=current_ws.uuid, vista='lagunas') }}">Lagunas <span>{{ gaps.total + open_questions | length }}</span></a>
 </nav>
 
 {% if view == 'propuestas' %}
@@ -75,6 +75,12 @@
     {{ gap_list('Procesos sin responsable', 'Procesos y procedimientos sin nadie que los apruebe o sea responsable.', gaps.activities_without_owner) }}
     {{ gap_list('Personas sin equipo', 'Personas sin equipo o departamento conocido.', gaps.people_without_team) }}
     {{ gap_list('Herramientas sin responsable', 'Herramientas o sistemas sin responsable ni gestor.', gaps.tools_without_owner) }}
+    <section class="card gap">
+      <h2 class="card__title">Preguntas sin respuesta <span class="badge badge--muted">{{ open_questions | length }}</span></h2>
+      <p class="hint">Preguntas al asistente sin documentación suficiente.</p>
+      {% if open_questions %}<ul class="gap__list">{% for q in open_questions[:8] %}<li><a href="{{ url_for('assistant.show', ws_uuid=current_ws.uuid, conversation_id=q.conversation_id) }}#m{{ q.message_id }}">{{ q.question }}</a></li>{% endfor %}</ul>
+      <a class="btn btn--small" href="{{ url_for('personal.questions', ws_uuid=current_ws.uuid) }}">Ver todas</a>{% else %}<p class="muted">Nada pendiente.</p>{% endif %}
+    </section>
     <section class="card gap">
       <h2 class="card__title">Contradicciones abiertas <span class="badge badge--muted">{{ conflicts | length }}</span></h2>
       <p class="hint">Fuentes distintas que no coinciden.</p>

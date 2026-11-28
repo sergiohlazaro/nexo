@@ -13,7 +13,7 @@ from nexo.knowledge.vocabulary import (
     REVIEW_STATUSES,
     VALUE,
 )
-from nexo.services import audit, documents
+from nexo.services import audit, documents, guides, personal
 from nexo.storage.workspace_models import Assertion, Conflict, Entity
 from nexo.web.helpers import nexo, workspace_view
 
@@ -100,6 +100,9 @@ def _render_entity(db, entity: Entity, error: str | None = None, status: int = 2
         incoming=incoming,
         allowed_predicates=allowed,
         error=error,
+        notes=personal.notes_for(db, "entity", entity.id),
+        is_favorite=personal.is_favorite(db, "entity", entity.id),
+        steps=guides.steps_for(db, entity) if entity.type == "procedimiento" else None,
     ), status
 
 
@@ -200,6 +203,7 @@ def review(workspace, handle, db):  # type: ignore[no-untyped-def]
     gaps = service.gaps(db)
     return render_template(
         "knowledge/review.html",
+        open_questions=personal.unresolved_questions(db),
         view=view,
         conflicts=conflicts,
         pending=pending,

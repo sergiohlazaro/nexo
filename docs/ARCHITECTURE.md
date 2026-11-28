@@ -258,12 +258,13 @@ sequenceDiagram
 - Contradicciones (Fase 4): el orquestador consulta los conflictos registrados entre las
   aserciones vinculadas a los fragmentos usados y los muestra como advertencia.
 
-### Búsqueda transversal (Fase 5 o posterior)
+### Búsqueda transversal (implementada en la Fase 5)
 
 Servicio separado `CrossWorkspaceSearch`: recibe la lista de espacios **autorizados
 explícitamente** por el usuario en esa consulta, abre cada handle, busca por separado, fusiona
-con RRF etiquetando el espacio de cada resultado y registra un evento de auditoría. Nunca se
-usa desde el asistente por defecto.
+con RRF etiquetando el espacio de cada resultado y registra un evento de auditoría (número de
+espacios y resultados, nunca el texto buscado). Nunca se usa desde el asistente.
+Implementación: `web/global_search.py`, ruta `/buscar-global`.
 
 ## 6. Modelo de datos
 

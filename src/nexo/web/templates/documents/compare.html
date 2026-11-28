@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header %}
+{% block title %}Comparar documentos · {{ current_ws.name }}{% endblock %}
+{% macro version_label(v) -%}
+{{ v.document.title }} · {{ v.version_label or v.original_filename }}{% if v.superseded_at %} (sustituida){% endif %}
+{%- endmacro %}
+{% block content %}
+{{ page_header('Comparar documentos', 'Diferencias por apartados, calculadas sin IA a partir del texto extraído.') }}
+
+<form class="card compare-form" method="get">
+  <div class="field"><label for="a">Anterior (A)</label>
+    <select id="a" name="a">{% for v, doc in choices %}<option value="{{ v.id }}"{% if version_a and v.id == version_a.id %} selected{% endif %}>{{ version_label(v) }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="b">Nuevo (B)</label>
+    <select id="b" name="b">{% for v, doc in choices %}<option value="{{ v.id }}"{% if version_b and v.id == version_b.id %} selected{% elif not version_b and loop.index == 2 %} selected{% endif %}>{{ version_label(v) }}</option>{% endfor %}</select></div>
+  <button class="btn btn--primary" type="submit">{{ icon('diff') }}Comparar</button>
+</form>
+
+{% if comparison %}
+<p class="compare-summary">
+  <span class="badge badge--success">{{ comparison.count('added') }} apartado{{ 's' if comparison.count('added') != 1 }} añadido{{ 's' if comparison.count('added') != 1 }}</span>
+  <span class="badge badge--danger">{{ comparison.count('removed') }} eliminado{{ 's' if comparison.count('removed') != 1 }}</span>
+  <span class="badge badge--warning">{{ comparison.count('changed') }} modificado{{ 's' if comparison.count('changed') != 1 }}</span>
+  <span class="badge badge--muted">{{ comparison.count('same') }} sin cambios</span>
+</p>
+<div class="diff">
+  {% for section in comparison.sections %}
+  {% if section.status == 'same' %}
+  <details class="diff__section diff--same"><summary>{{ section.title }} <span class="muted">· sin cambios</span></summary>
+    {% for op, text in section.lines %}<p class="diff__line">{{ text }}</p>{% endfor %}
+  </details>
+  {% else %}
+  <section class="diff__section diff--{{ section.status }}">
+    <h2 class="diff__title">{{ section.title }} <span class="muted">· {{ {'added': 'añadido en B', 'removed': 'eliminado en B', 'changed': 'modificado'}[section.status] }}</span></h2>
+    {% for op, text in section.lines %}
+    <p class="diff__line diff__line--{{ {'+': 'add', '-': 'del', '=': 'eq'}[op] }}"><span class="diff__op" aria-hidden="true">{{ op if op != '=' else ' ' }}</span>{{ text }}</p>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% endfor %}
+</div>
+{% elif not choices %}
+<section class="card empty">{{ icon('diff', 'empty__icon') }}<p>No hay documentos procesados que comparar.</p></section>
+{% else %}
+<section class="card empty">{{ icon('diff', 'empty__icon') }}<p>Elige dos documentos o dos versiones para ver sus diferencias.</p></section>
+{% endif %}
+{% endblock %}

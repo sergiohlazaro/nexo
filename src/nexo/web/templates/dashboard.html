@@ -63,6 +63,20 @@
 
   <div class="stack">
     <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Favoritos</h2>
+        <a class="btn btn--small btn--ghost" href="{{ url_for('personal.learning', ws_uuid=current_ws.uuid) }}">{{ icon('book') }}{{ learning_pending }} por aprender</a>
+      </div>
+      {% if favorites %}
+      <ul class="list">
+        {% for fav in favorites %}
+        <li class="list__item"><a class="list__link" href="{{ target_url(current_ws.uuid, fav.kind, fav.id) }}">{{ icon('star') }}<span class="list__text">{{ fav.label }}</span></a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="hint">Marca con la estrella documentos, fichas o conversaciones para tenerlos aquí.</p>{% endif %}
+    </section>
+
+    <section class="card">
       <h2 class="card__title">Buscar en el espacio</h2>
       <form class="search-inline" method="get" action="{{ url_for('search.index', ws_uuid=current_ws.uuid) }}" role="search">
         <label class="visually-hidden" for="q-dash">Términos de búsqueda</label>
