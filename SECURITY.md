@@ -194,6 +194,17 @@ no que el fragmento respalde semánticamente la frase (riesgo residual 5).
 - Los diagramas son SVG generados en el servidor con clases CSS: sin estilos en línea ni
   recursos externos, compatibles con la CSP.
 
+## 5 quater. Controles de la Fase 7 (29-11-2026)
+
+| Amenaza | Control |
+|---|---|
+| Formatos nuevos maliciosos (XLSX/PPTX con macros, bombas ZIP, DTD; JSON muy anidado; HTML en correos) | Mismo control de contenedor que DOCX (macros, cifrado, ratio, tamaño), `defusedxml`, profundidad JSON ≤ 40, HTML reducido a texto sin *scripts*; adjuntos nunca abiertos; todo dentro de bubblewrap |
+| OCR sobre imágenes manipuladas | Tesseract dentro del aislamiento, con límite de páginas, memoria y tiempo |
+| Carpeta sincronizada que apunta a datos de NEXO o a todo el disco | Solo rutas absolutas existentes; prohibidos el directorio de datos, sus padres, `/` y la carpeta personal; sin seguir enlaces simbólicos; máx. 2 000 ficheros y 8 niveles; nunca se borra ni se escribe en la carpeta |
+| Archivo de importación manipulado (*path traversal*, enlaces, ficheros extra, base con disparadores o vistas) | Sin `extractall`; solo ficheros regulares con nombres seguros y hash del manifiesto; originales nombrados por su hash; `integrity_check` y esquema idéntico al de NEXO tras migrar; se crea un espacio nuevo, nunca se sobrescribe |
+| Copias y exportaciones con datos de clientes | Permisos `0600` en carpeta `0700`; advertencia en web y CLI; **sin cifrar** (riesgo residual 8) |
+| Servicio en segundo plano | Unidad de usuario (sin root), `NoNewPrivileges`, `UMask=0077`; sigue escuchando solo en `127.0.0.1` |
+
 ## 6. Riesgos residuales aceptados (MVP)
 
 1. Parser nativo de PDF aislado con bubblewrap (Fase 6); queda el riesgo de un fallo del
@@ -215,6 +226,8 @@ no que el fragmento respalde semánticamente la frase (riesgo residual 5).
    asistentes del navegador con documentos de clientes y desactivarlo en Edge
    (Configuración → Copilot y barra lateral), o abrir NEXO en un perfil del navegador sin
    asistentes.
+8. **Copias y exportaciones sin cifrar** (Fase 7, ADR 0016): contienen toda la
+   documentación. Guardarlas en un medio protegido (BitLocker o similar).
 
 ## 7. Configuración segura de referencia
 

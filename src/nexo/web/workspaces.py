@@ -127,6 +127,34 @@ def edit(workspace, _handle, _db):  # type: ignore[no-untyped-def]
     ), status
 
 
+@bp.post("/w/<ws_uuid>/exportar-espacio")
+@workspace_view("admin")
+def export(workspace, _handle, _db):  # type: ignore[no-untyped-def]
+    import re
+    import secrets
+
+    from flask import send_file
+
+    from nexo.services import transfer
+
+    ctx = nexo()
+    ctx.settings.tmp_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = ctx.settings.tmp_dir / f"export-{secrets.token_hex(8)}{transfer.SUFFIX}"
+    transfer.export_workspace(g.gdb, ctx.workspace_store, workspace.uuid, path, g.user.id)
+    import unicodedata
+
+    plain = unicodedata.normalize("NFKD", workspace.name.lower()).encode("ascii", "ignore")
+    slug = re.sub(r"[^a-z0-9]+", "-", plain.decode()).strip("-")[:60] or "espacio"
+    response = send_file(
+        path,
+        mimetype="application/gzip",
+        as_attachment=True,
+        download_name=f"{slug}{transfer.SUFFIX}",
+    )
+    response.call_on_close(lambda: path.unlink(missing_ok=True))
+    return response
+
+
 @bp.post("/w/<ws_uuid>/archivar")
 @workspace_view("admin")
 def archive(workspace, _handle, _db):  # type: ignore[no-untyped-def]

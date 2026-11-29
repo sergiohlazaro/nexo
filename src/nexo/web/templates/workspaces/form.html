@@ -4,6 +4,7 @@
 {% block title %}{{ 'Editar espacio' if editing else 'Nuevo espacio' }}{% endblock %}
 {% block content %}
 {{ page_header('Editar espacio' if editing else 'Nuevo espacio de trabajo', 'Un espacio por cliente, empresa, departamento o contexto.') }}
+<div class="{{ 'ws-edit' if editing else '' }}">
 <section class="card card--form">
   {% if error %}<div class="alert alert--error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
   <form method="post" class="form">
@@ -27,4 +28,16 @@
     </div>
   </form>
 </section>
+{% if editing %}
+<aside class="card card--compact ws-edit__export">
+  <h2 class="card__title card__title--small">{{ icon('archive') }}Exportar el espacio</h2>
+  <p class="muted">Descarga un archivo <code>.nexo</code> con la base de datos y los originales de este espacio, verificable por hash. Sirve para archivar un cliente o moverlo a otro equipo; se importa con <code>uv run nexo workspace import</code>.</p>
+  <p class="hint">El archivo contiene toda la documentación del cliente sin cifrar: guárdalo en un lugar protegido.</p>
+  <form method="post" action="{{ url_for('workspaces.export', ws_uuid=workspace.uuid) }}">
+    {{ csrf() }}
+    <button class="btn" type="submit">{{ icon('archive') }}Exportar espacio</button>
+  </form>
+</aside>
+{% endif %}
+</div>
 {% endblock %}

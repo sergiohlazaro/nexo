@@ -15,12 +15,13 @@ import time
 from pathlib import Path
 
 from nexo.ingestion.extractors import ExtractionError, extract
+from nexo.ingestion.ocr import OcrOptions
 from nexo.ingestion.sandbox import INPUT
 
 
-def _extract(kind: str) -> dict:
+def _extract(kind: str, ocr: OcrOptions | None) -> dict:
     try:
-        result = extract(kind, Path(INPUT))
+        result = extract(kind, Path(INPUT), ocr)
     except ExtractionError as exc:
         return {"error": str(exc)}
     return {
@@ -51,7 +52,9 @@ def _check(port: str, data_dir: str, writable: str) -> dict:
 
 def main(argv: list[str]) -> int:
     if argv[:1] == ["extract"] and len(argv) == 2:
-        payload = _extract(argv[1])
+        payload = _extract(argv[1], None)
+    elif argv[:1] == ["extract"] and len(argv) == 5 and argv[4].isdigit():
+        payload = _extract(argv[1], OcrOptions(argv[2], argv[3], int(argv[4])))
     elif argv[:2] == ["probe", "check"] and len(argv) == 5:
         payload = _check(argv[2], argv[3], argv[4])
     elif argv[:2] == ["probe", "sleep"]:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
@@ -59,6 +60,11 @@ class Settings:
     parser_sandbox: str = "auto"
     parser_timeout_s: int = 120
     parser_memory_mb: int = 1024
+    # OCR of PDF pages without text (criterion 7.2): "auto" uses Tesseract if its language
+    # data is installed, "off" never.
+    ocr: str = "auto"
+    ocr_language: str = "spa"
+    ocr_max_pages: int = 50
     testing: bool = False
     extra_allowed_hosts: tuple[str, ...] = field(default_factory=tuple)
 
@@ -77,6 +83,10 @@ class Settings:
             )
         if self.parser_sandbox not in {"auto", "required", "off"}:
             raise ConfigError("NEXO_PARSER_SANDBOX debe ser auto, required u off.")
+        if self.ocr not in {"auto", "off"}:
+            raise ConfigError("NEXO_OCR debe ser auto u off.")
+        if not re.fullmatch(r"[a-z_]{3,8}(\+[a-z_]{3,8})*", self.ocr_language):
+            raise ConfigError("NEXO_OCR_LANGUAGE no es válido (p. ej. spa o spa+eng).")
         if self.parser_timeout_s <= 0 or self.parser_memory_mb < 128:
             raise ConfigError(
                 "NEXO_PARSER_TIMEOUT_S debe ser mayor que cero y NEXO_PARSER_MEMORY_MB, "
@@ -133,6 +143,7 @@ def load_settings(env_file: str | os.PathLike[str] | None = ".env") -> Settings:
         timeout = float(env.get("NEXO_LLM_TIMEOUT_S", "120"))
         parser_timeout = int(env.get("NEXO_PARSER_TIMEOUT_S", "120"))
         parser_memory = int(env.get("NEXO_PARSER_MEMORY_MB", "1024"))
+        ocr_max_pages = int(env.get("NEXO_OCR_MAX_PAGES", "50"))
     except ValueError as exc:
         raise ConfigError(
             "NEXO_PORT, NEXO_MAX_UPLOAD_MB, NEXO_LLM_TIMEOUT_S y NEXO_PARSER_* deben ser números."
@@ -154,6 +165,9 @@ def load_settings(env_file: str | os.PathLike[str] | None = ".env") -> Settings:
         parser_sandbox=env.get("NEXO_PARSER_SANDBOX", "auto").strip().lower(),
         parser_timeout_s=parser_timeout,
         parser_memory_mb=parser_memory,
+        ocr=env.get("NEXO_OCR", "auto").strip().lower(),
+        ocr_language=env.get("NEXO_OCR_LANGUAGE", "spa").strip(),
+        ocr_max_pages=ocr_max_pages,
     )
 
 

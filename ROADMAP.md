@@ -1,7 +1,7 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 6 — implementada y revisada en el navegador el 28-11-2026** (ver §4.1).
-Siguiente paso: Fase 7 (conectores, copias de seguridad, SQLCipher, rendimiento, systemd).
+**Fase actual: 7 — implementada y revisada en el navegador el 29-11-2026** (ver §4.1).
+Siguiente paso: cierre del MVP (ver incidencias abiertas). Fase 7 (conectores, copias de seguridad, SQLCipher, rendimiento, systemd).
 
 ## 1. Fases
 
@@ -14,7 +14,7 @@ Siguiente paso: Fase 7 (conectores, copias de seguridad, SQLCipher, rendimiento,
 | 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ✅ Hecha (27-11-2026). Los pasos ordenados de procedimiento pasan a la Fase 5 |
 | 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ✅ Hecha (28-11-2026) |
 | 6 | Habilidades (RACI, exportación, resumen, glosario, cambios entre versiones), diagramas, procesamiento incremental, análisis aislado con bubblewrap, menú plegable | ✅ Hecha (28-11-2026) |
-| 7 | Conectores, importación/exportación, copias de seguridad, SQLCipher, rendimiento, systemd | ⏳ Pendiente |
+| 7 | Conectores locales, formatos XLSX/PPTX/CSV/JSON/EML, OCR, copias de seguridad, exportación de espacios, rendimiento, modelos, systemd, evaluación de SQLCipher | ✅ Hecha (29-11-2026) |
 
 ## 2. Decisiones de la Fase 0 (todas aprobadas el 27-11-2026)
 
@@ -190,6 +190,24 @@ de documentos se aísla con bubblewrap (ADR 0015) en lugar de Docker.
 | 6.12 | El análisis de documentos se ejecuta en un proceso aislado (sin red, sistema de archivos de solo lectura, límites de memoria y tiempo); un documento que excede los límites acaba en error sin afectar al worker | [A] |
 | 6.13 | Menú lateral con grupos plegables que recuerdan su estado | [M] |
 
+### Fase 7 — Conectores, copias de seguridad, rendimiento y despliegue
+
+Decisiones del 28-11-2026: conectores **solo locales** (las integraciones cloud quedan como
+punto de extensión); **OCR con Tesseract** dentro del aislamiento; **SQLCipher se evalúa** en
+un *spike* con ADR, sin cifrar las bases de la aplicación en esta fase.
+
+| # | Criterio | Verificación |
+|---|---|---|
+| 7.1 | Formatos XLSX, PPTX, CSV, JSON y EML: validación por contenido (macros, ZIP, DTD, anidación), extracción con apartados (hoja, diapositiva, filas, clave, cabecera/mensaje); adjuntos de correo listados y nunca abiertos | [A] |
+| 7.2 | OCR opcional de PDF sin texto con Tesseract (español), dentro del aislamiento y con límite de páginas; sin Tesseract, aviso y documento con advertencias | [A] + [M] |
+| 7.3 | Conector de carpeta local por espacio: importa ficheros nuevos, crea versión nueva si cambian, ignora los no admitidos (con informe) y nunca borra; sincronización a petición (web y CLI) | [A] |
+| 7.4 | Copia de seguridad completa con NEXO en marcha (API de copia de SQLite), manifiesto con SHA-256, permisos `0600` y rotación; verificación y restauración en un directorio de datos vacío | [A] |
+| 7.5 | Exportar un espacio a un archivo y reimportarlo como espacio nuevo; la importación valida manifiesto, hashes, versión de esquema y rutas (sin *path traversal*) | [A] |
+| 7.6 | Rendimiento medido y documentado: indexación, búsqueda léxica e híbrida con 10 000 fragmentos y memoria del worker (`docs/RENDIMIENTO.md`) | [A] perf |
+| 7.7 | Configuración muestra el modelo del índice de cada espacio y avisa si difiere del configurado o si el configurado no está en LM Studio | [A] |
+| 7.8 | Servicio systemd de usuario endurecido generado por `nexo service install` (sin activarlo sin permiso); `nexo service status` | [A] + [M] |
+| 7.9 | SQLCipher evaluado (compatibilidad con FTS5 y `sqlite-vec`, rendimiento, gestión de clave) y decisión en ADR 0016 | [M] |
+
 ### 4.1. Estado de los criterios (27-11-2026)
 
 Ejecución: `uv run pytest` → **82 pruebas en verde** (incluida la e2e de `nexo serve`), Ruff
@@ -236,6 +254,18 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 | 6.12 | ✅ `test_sandbox.py`: sin red, sin escritura, `NEXO_DATA_DIR` invisible, límites de tiempo y memoria acaban en error; `nexo sandbox-check` correcto en este equipo |
 | 6.13 | ✅ Prueba de estructura sin *scripts* en línea; revisado en Edge |
 
+| Fase 7 | Estado |
+|---|---|
+| 7.1 | ✅ `tests/unit/test_formats.py` (15 pruebas: macros, DTD, anidación JSON, HTML de correo, adjuntos) + subida, proceso y búsqueda de los cinco formatos |
+| 7.2 | ✅ `tests/integration/test_ocr.py` (Tesseract 5.5, español): texto recuperado, límite de páginas, dentro del aislamiento y desactivable |
+| 7.3 | ✅ `tests/integration/test_connectors.py`: rutas no permitidas, nuevos, versiones, sin borrados, eliminados no reimportados, enlaces y ocultos ignorados |
+| 7.4 | ✅ `tests/integration/test_backup.py`: copia con permisos, verificación, rotación, restauración funcional, manipulación y *path traversal* detectados |
+| 7.5 | ✅ Exportación web y CLI, importación con índice semántico; esquema manipulado (disparador añadido) rechazado aunque el manifiesto cuadre |
+| 7.6 | ✅ `docs/RENDIMIENTO.md` (búsqueda en 10 000 fragmentos ≈ 35–40 ms; aislamiento ≈ 0,37 s por documento) |
+| 7.7 | ✅ `tests/integration/test_models_panel.py` |
+| 7.8 | ✅ Unidades generadas y validadas con `systemd-analyze verify`; no se han activado en este equipo (decisión del usuario) |
+| 7.9 | ✅ `spikes/sqlcipher_spike.py` + ADR 0016: viable; no se activa hasta resolver la gestión de la clave |
+
 ## 5. Incidencias abiertas
 
 - Fase 0: la llamada de prueba a `/v1/embeddings` provocó la carga JIT del modelo de
@@ -269,5 +299,13 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
   `NEXO_PARSER_SANDBOX=required` para impedirlo).
 - Fase 6: el resumen y el glosario usan como mucho los primeros fragmentos del documento
   (límite de contexto del modelo de 4 B); en documentos largos son parciales.
+- Fase 7: las copias de seguridad y los archivos `.nexo` contienen la documentación sin
+  cifrar (ADR 0016); guárdalos en un lugar protegido. Cifrarlos es la siguiente mejora.
+- Fase 7: la importación de espacios solo está en la CLI (`nexo workspace import`): los
+  archivos suelen superar el límite de subida web.
+- Fase 7: la sincronización de carpetas es a petición (botón o `nexo sync`); no vigila
+  cambios en tiempo real. Con el servicio systemd puede programarse.
+- Fase 7: el OCR depende de la calidad del escaneo; el texto obtenido se marca con una
+  advertencia y conviene revisarlo.
 - Fase 6: el resumen de cambios solo ve los apartados modificados, recortados a 2 500
   caracteres cada uno.

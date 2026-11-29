@@ -15,6 +15,7 @@
       {% if ai.models %}<dt>Modelos ofrecidos</dt><dd>{{ ai.models | join(', ') }}</dd>{% endif %}
     </dl>
     {% if not ai.available %}<p class="hint">{{ ai.message }}</p>{% endif %}
+    {% for m in missing_models %}<div class="alert alert--warning">{{ icon('alert') }}<span>El modelo configurado <strong>{{ m }}</strong> no aparece en LM Studio. Descárgalo o corrige el nombre en <code>.env</code>.</span></div>{% endfor %}
     <dl class="meta">
       <dt>Carga bajo demanda</dt><dd>{{ 'Activada (se descarga tras ' ~ settings.llm_ttl_s ~ ' s sin uso)' if settings.llm_autoload else 'Desactivada: carga los modelos en LM Studio' }}</dd>
     </dl>
@@ -32,4 +33,24 @@
     {% if not worker_ok %}<p class="hint">Sin el procesador los documentos quedan en «Pendiente». Arranca NEXO con <code>uv run nexo serve</code>.</p>{% endif %}
   </section>
 </div>
+<section class="card section-gap">
+  <h2 class="card__title">Índices semánticos por espacio</h2>
+  {% if indexes %}
+  <table class="table">
+    <thead><tr><th>Espacio</th><th>Modelo del índice</th><th>Dimensión</th><th>Vectores</th><th></th></tr></thead>
+    <tbody>
+    {% for row in indexes %}
+      <tr>
+        <td><a href="{{ url_for('workspaces.dashboard', ws_uuid=row.workspace.uuid) }}">{{ row.workspace.name }}</a></td>
+        <td>{{ row.model or '—' }}</td>
+        <td>{{ row.dim or '—' }}</td>
+        <td>{{ row.vectors }}</td>
+        <td>{% if row.mismatch %}<span class="badge badge--warning">{{ icon('alert') }}Distinto del configurado: reindexa desde el inicio del espacio</span>{% elif row.model %}<span class="badge badge--success">{{ icon('check') }}Coincide</span>{% else %}<span class="badge badge--muted">Sin índice</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">No hay espacios.</p>{% endif %}
+  <p class="hint">Cambiar el modelo de embeddings obliga a reindexar cada espacio: NEXO nunca mezcla vectores de modelos distintos.</p>
+</section>
 {% endblock %}

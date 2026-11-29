@@ -26,7 +26,7 @@ from nexo.web.helpers import nexo, workspace_view
 
 bp = Blueprint("documents", __name__, url_prefix="/w/<ws_uuid>/documentos")
 MAX_FILES_PER_UPLOAD = 20
-ACCEPT = ".pdf,.docx,.md,.markdown,.txt"
+ACCEPT = ".pdf,.docx,.xlsx,.pptx,.md,.markdown,.txt,.csv,.json,.eml"
 
 STATUS_LABELS = {
     "pending": "Pendiente",
@@ -35,7 +35,17 @@ STATUS_LABELS = {
     "completed_with_warnings": "Completado con advertencias",
     "error": "Error",
 }
-KIND_LABELS = {"pdf": "PDF", "markdown": "Markdown", "text": "Texto", "docx": "Word"}
+KIND_LABELS = {
+    "pdf": "PDF",
+    "markdown": "Markdown",
+    "text": "Texto",
+    "docx": "Word",
+    "xlsx": "Excel",
+    "pptx": "PowerPoint",
+    "csv": "CSV",
+    "json": "JSON",
+    "eml": "Correo",
+}
 
 
 @bp.app_template_filter("status_label")

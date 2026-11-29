@@ -83,3 +83,15 @@ def test_worker_processes_documents_in_the_sandbox(settings, tmp_path):
         assert "Página 1" in html
     finally:
         app.extensions["nexo"].close()
+
+
+def test_new_formats_are_parsed_inside_the_sandbox(tmp_path, sandboxed):
+    from conftest import build_eml, build_xlsx
+
+    for kind, data in (
+        ("xlsx", build_xlsx({"H": [["a", "b"]]})),
+        ("eml", build_eml()),
+    ):
+        path = tmp_path / f"f.{kind}"
+        path.write_bytes(data)
+        assert sandbox.run_extraction(kind, path, sandboxed).units == extract(kind, path).units

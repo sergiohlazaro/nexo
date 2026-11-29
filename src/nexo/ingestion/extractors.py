@@ -14,7 +14,8 @@ from pathlib import Path
 import pymupdf
 from markdown_it import MarkdownIt
 
-from nexo.ingestion import docx
+from nexo.ingestion import docx, office, textformats
+from nexo.ingestion.ocr import OcrOptions
 
 MAX_PDF_PAGES = 2000
 # C0 control characters except tab, newline and carriage return. They carry no meaning in
@@ -42,8 +43,8 @@ class ExtractedDocument:
     warnings: list[str] = field(default_factory=list)
 
 
-def extract(kind: str, path: Path) -> ExtractedDocument:
-    result = _extract_raw(kind, path)
+def extract(kind: str, path: Path, ocr: OcrOptions | None = None) -> ExtractedDocument:
+    result = _extract_pdf(path, ocr) if kind == "pdf" else _extract_raw(kind, path)
     units = []
     for unit in result.units:
         text = _CONTROL.sub("", unit.text).strip()
@@ -58,13 +59,50 @@ def _extract_raw(kind: str, path: Path) -> ExtractedDocument:
         return _extract_pdf(path)
     if kind == "docx":
         return _extract_docx(path)
+    if kind in ("xlsx", "pptx", "eml"):
+        return _extract_other(kind, path)
     text = path.read_bytes().decode("utf-8-sig")
+    if kind in ("csv", "json"):
+        return _extract_structured_text(kind, text)
     if kind == "markdown":
         return _extract_markdown(text)
     if kind == "text":
         stripped = text.strip()
         return ExtractedDocument(units=[Unit(None, "", stripped)] if stripped else [])
     raise ExtractionError("Formato sin extractor.")
+
+
+def _extract_other(kind: str, path: Path) -> ExtractedDocument:
+    try:
+        if kind == "xlsx":
+            sheets, warnings = office.xlsx_sheets(path)
+            units = [Unit(None, f"Hoja: {name}", text) for name, text in sheets]
+            empty = "La hoja de cálculo no contiene datos."
+        elif kind == "pptx":
+            slides = office.pptx_slides(path)
+            units = [Unit(None, f"Diapositiva {n}: {title}", text) for n, title, text in slides]
+            warnings, empty = [], "La presentación no contiene texto."
+        else:
+            parts, warnings = textformats.eml_units(path.read_bytes())
+            units = [Unit(None, section, text) for section, text in parts]
+            empty = "El correo no contiene texto."
+    except office.OfficeReadError as exc:
+        raise ExtractionError(str(exc)) from exc
+    result = ExtractedDocument(units=units, warnings=list(warnings))
+    if not units:
+        result.warnings.append(empty)
+    return result
+
+
+def _extract_structured_text(kind: str, text: str) -> ExtractedDocument:
+    try:
+        if kind == "csv":
+            parts, warnings = textformats.csv_units(text)
+        else:
+            parts, warnings = textformats.json_units(text), []
+    except textformats.TextFormatError as exc:
+        raise ExtractionError(str(exc)) from exc
+    return ExtractedDocument(units=[Unit(None, s, t) for s, t in parts], warnings=warnings)
 
 
 def _extract_docx(path: Path) -> ExtractedDocument:
@@ -78,7 +116,7 @@ def _extract_docx(path: Path) -> ExtractedDocument:
     return result
 
 
-def _extract_pdf(path: Path) -> ExtractedDocument:
+def _extract_pdf(path: Path, ocr: OcrOptions | None = None) -> ExtractedDocument:
     try:
         doc = pymupdf.open(path, filetype="pdf")
     except Exception as exc:
@@ -92,11 +130,29 @@ def _extract_pdf(path: Path) -> ExtractedDocument:
             raise ExtractionError(f"El PDF supera el máximo de {MAX_PDF_PAGES} páginas.")
         sections = _pdf_sections(doc)
         units = []
+        ocr_pages = ocr_skipped = 0
         for index in range(doc.page_count):
-            text = doc.load_page(index).get_text("text").strip()
+            page = doc.load_page(index)
+            text = page.get_text("text").strip()
+            if not text and ocr is not None and _has_images(page):
+                if ocr_pages < ocr.max_pages:
+                    text = _ocr_page(page, ocr)
+                    ocr_pages += 1
+                else:
+                    ocr_skipped += 1
             if text:
                 units.append(Unit(index + 1, sections.get(index + 1, ""), text))
         result = ExtractedDocument(units=units, page_count=doc.page_count)
+        if ocr_pages:
+            result.warnings.append(
+                f"Texto obtenido por OCR en {ocr_pages} página{'s' if ocr_pages != 1 else ''}: "
+                "puede contener errores de reconocimiento."
+            )
+        if ocr_skipped:
+            result.warnings.append(
+                f"{ocr_skipped} páginas escaneadas no se han reconocido (límite de "
+                f"{ocr.max_pages if ocr else 0} páginas por documento)."
+            )
     except ExtractionError:
         raise
     except Exception as exc:
@@ -105,9 +161,25 @@ def _extract_pdf(path: Path) -> ExtractedDocument:
         doc.close()
     if not units:
         result.warnings.append(
-            "No se ha extraído texto. Puede ser un PDF escaneado (el OCR no está disponible)."
+            "No se ha extraído texto. Puede ser un PDF escaneado y el OCR no está disponible."
+            if ocr is None
+            else "No se ha extraído texto ni con OCR."
         )
     return result
+
+
+def _has_images(page: pymupdf.Page) -> bool:
+    return bool(page.get_images(full=False))
+
+
+def _ocr_page(page: pymupdf.Page, ocr: OcrOptions) -> str:
+    try:
+        textpage = page.get_textpage_ocr(
+            language=ocr.language, dpi=ocr.dpi, full=True, tessdata=ocr.tessdata
+        )
+        return page.get_text("text", textpage=textpage).strip()
+    except Exception:  # OCR is best effort: the page simply stays without text
+        return ""
 
 
 def _pdf_sections(doc: pymupdf.Document) -> dict[int, str]:

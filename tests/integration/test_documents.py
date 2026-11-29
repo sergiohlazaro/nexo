@@ -34,9 +34,9 @@ def test_pdf_goes_pending_processing_completed(app, client, pdf_bytes):
 
     original = pipeline.extract
 
-    def spy(kind, path):
+    def spy(kind, path, *args):
         seen.append(only_version(app, ws).status)
-        return original(kind, path)
+        return original(kind, path, *args)
 
     pipeline.extract = spy
     try:
@@ -300,3 +300,25 @@ def test_data_survives_restart(settings, app, client, pdf_bytes):
         assert "a.pdf" in c2.get(f"/w/{ws}/documentos").get_data(as_text=True)
     finally:
         app2.extensions["nexo"].close()
+
+
+def test_new_formats_are_indexed_and_searchable(app, client):
+    from conftest import build_eml, build_pptx, build_xlsx
+
+    ws = create_workspace(client)
+    files = {
+        "turnos.xlsx": build_xlsx({"Guardias": [["Día", "Equipo"], ["Sábado", "PELICANO-2"]]}),
+        "plan.pptx": build_pptx([["Continuidad", "Punto de reunión GAVIOTA-4"]]),
+        "ext.csv": "nombre,extensión\nCAU,CORMORAN-1\n".encode(),
+        "srv.json": b'{"servicio": {"nombre": "ALBATROS-9"}}',
+        "aviso.eml": build_eml(body="Corte programado del servicio FLAMENCO-3."),
+    }
+    for name, data in files.items():
+        assert upload(client, ws, name, data).status_code == 302
+    assert run_worker(app) == len(files)
+    for code in ("pelicano", "gaviota", "cormoran", "albatros", "flamenco"):
+        html = client.get(f"/w/{ws}/buscar?q={code}").get_data(as_text=True)
+        assert "Sin resultados" not in html and "<mark>" in html, code
+    listing = client.get(f"/w/{ws}/documentos").get_data(as_text=True)
+    for label in ("Excel", "PowerPoint", "CSV", "JSON", "Correo"):
+        assert label in listing

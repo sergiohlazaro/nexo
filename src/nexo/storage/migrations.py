@@ -70,3 +70,10 @@ def backup(db_path: Path, suffix: str) -> Path:
         src.close()
     target.chmod(0o600)
     return target
+
+
+@cache
+def known_revisions(kind: Kind) -> frozenset[str]:
+    return frozenset(
+        rev.revision for rev in ScriptDirectory.from_config(_config(kind)).walk_revisions()
+    )

@@ -10,7 +10,8 @@ qué falta y qué puede haber quedado desactualizado.
 > TXT), búsqueda híbrida, asistente con citas verificables, base de conocimiento con
 > revisión, guías de procedimiento, memoria personal, comparación de documentos y búsqueda
 > entre espacios, habilidades (RACI, exportación, resumen, glosario y cambios entre versiones),
-> diagramas y análisis de documentos aislado. Ver [`ROADMAP.md`](ROADMAP.md).
+> diagramas, análisis de documentos aislado, OCR, carpetas sincronizadas, copias de
+> seguridad y exportación de espacios. Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Características previstas
 
@@ -73,15 +74,20 @@ worker. Si LM Studio no está en marcha, NEXO funciona en modo documental.
 | `uv run nexo web` / `uv run nexo worker` | Cada proceso por separado (depuración) |
 | `uv run nexo db upgrade` | Crea o migra la base global y todos los espacios (con copia previa) |
 | `uv run nexo user create` | Crea un usuario local (contraseña de 12 caracteres o más; `--allow-weak-password` admite una más corta, queda auditado) |
+| `uv run nexo backup create` / `list` / `verify FICHERO` / `restore FICHERO --data-dir DIR` | Copias de seguridad completas (se pueden hacer con NEXO en marcha) |
+| `uv run nexo workspace list` / `export UUID -o F.nexo` / `import F.nexo --user U` | Exportar e importar espacios |
+| `uv run nexo sync` | Sincroniza ahora las carpetas de todos los espacios |
+| `uv run nexo service install [--enable]` / `status` | Servicio systemd de usuario y copia diaria |
 | `uv run nexo sandbox-check` | Comprueba el aislamiento del análisis de documentos (bubblewrap) |
 | `uv run pytest` | Pruebas (sin las que necesitan LM Studio) |
 | `uv run pytest -m llm` | Pruebas con los modelos reales de LM Studio |
 | `uv run python tests/rag_eval/run_eval.py` | Evaluación del asistente (`tests/rag_eval/REPORT.md`) |
 | `uv run ruff check src tests` | Lint |
 
-### Limitaciones conocidas (Fase 6)
+### Limitaciones conocidas (Fase 7)
 
-- Formatos: PDF, Word (.docx), Markdown y TXT en UTF-8. Sin XLSX, PPTX, CSV ni EML todavía.
+- Formatos: PDF, Word, Excel, PowerPoint (formatos Office modernos, sin macros), Markdown,
+  TXT, CSV y JSON en UTF-8, y correo .eml (sin abrir adjuntos).
 - El resumen y el glosario con IA usan los primeros fragmentos del documento; en documentos
   largos son parciales.
 - El aislamiento del análisis necesita `bubblewrap` (`sudo apt install bubblewrap`).
@@ -91,7 +97,9 @@ worker. Si LM Studio no está en marcha, NEXO funciona en modo documental.
 - Lo personal (notas, pasos propios, pendientes de aprendizaje) nunca es fuente del asistente.
 - Con una GTX 1050 una respuesta tarda unos 10–30 s; necesita LM Studio con los modelos de
   `.env.example` (o `NEXO_LLM_AUTOLOAD=true` para que se carguen solos).
-- Los PDF escaneados no tienen texto (sin OCR): quedan como «Completado con advertencias».
+- PDF escaneados: OCR con Tesseract si está instalado (`sudo apt install tesseract-ocr
+  tesseract-ocr-spa`); hasta 50 páginas por documento.
+- Las copias y los archivos `.nexo` no van cifrados (ADR 0016).
 - La respuesta del original en PDF no lleva CSP, para no romper el visor del navegador.
 
 ## Datos

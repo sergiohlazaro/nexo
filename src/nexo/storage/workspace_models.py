@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Column, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import Column, ForeignKey, Integer, String, Table, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, foreign, mapped_column, relationship
 
 from nexo.storage.db import utcnow
@@ -358,3 +358,35 @@ class SkillRun(WorkspaceBase):
     model: Mapped[str] = mapped_column(String(120), default="")
     started_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ConnectorSource(WorkspaceBase):
+    """A local source synchronised into the workspace (Phase 7: folders only)."""
+
+    __tablename__ = "connector_source"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    location: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_sync_at: Mapped[datetime | None]
+    last_status: Mapped[str] = mapped_column(String(20), default="never")
+    last_report_json: Mapped[str] = mapped_column(Text, default="{}")
+
+    items: Mapped[list[ConnectorItem]] = relationship(
+        back_populates="source", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class ConnectorItem(WorkspaceBase):
+    __tablename__ = "connector_item"
+    __table_args__ = (UniqueConstraint("source_id", "rel_path", name="uq_connector_item_path"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("connector_source.id", ondelete="CASCADE"))
+    rel_path: Mapped[str] = mapped_column(Text)
+    document_id: Mapped[int | None]
+    sha256: Mapped[str] = mapped_column(String(64))
+    seen_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    source: Mapped[ConnectorSource] = relationship(back_populates="items")

@@ -604,3 +604,27 @@ textarea { resize: vertical; }
 .note-block__form .btn { margin-left: auto; }
 .doc-aside .note-block { padding: var(--space-4) var(--space-5); }
 .doc-aside .note-block__title { font-size: var(--text-md); margin-bottom: 0; }
+.section-gap { margin-top: var(--space-4); }
+
+/* Synchronised folders (Phase 7) */
+.sync-layout { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+@media (max-width: 1000px) { .sync-layout { grid-template-columns: 1fr; } }
+.sync-source .card__head { align-items: flex-start; flex-wrap: wrap; }
+.sync-source__title { display: flex; gap: var(--space-3); align-items: center; min-width: 0; }
+.sync-source__path { margin: 0; overflow-wrap: anywhere; font-size: var(--text-sm); }
+.sync-source__meta { margin: 2px 0 0; font-size: var(--text-xs); }
+.sync-source__actions { display: flex; gap: var(--space-2); }
+.sync-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.sync-stats li { display: grid; gap: 2px; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+.sync-stats strong { font-size: var(--text-lg); }
+.sync-stats span { font-size: var(--text-xs); color: var(--text-muted); }
+@media (max-width: 600px) { .sync-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sync-list { margin: 0; padding-left: var(--space-5); font-size: var(--text-sm); color: var(--text-muted); max-height: 240px; overflow-y: auto; overflow-wrap: anywhere; }
+.sync-rules { margin: var(--space-4) 0 0; padding-left: var(--space-5); font-size: var(--text-xs); color: var(--text-muted); display: grid; gap: var(--space-1); }
+
+/* Edit workspace: form and export side by side */
+.ws-edit { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 640px) minmax(260px, 360px); align-items: start; }
+.ws-edit .card--form { max-width: none; }
+.ws-edit__export p { font-size: var(--text-sm); }
+.ws-edit__export .hint { margin-bottom: var(--space-4); }
+@media (max-width: 1000px) { .ws-edit { grid-template-columns: 1fr; } }

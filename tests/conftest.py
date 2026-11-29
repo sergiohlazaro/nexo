@@ -264,3 +264,144 @@ def pdf_bytes() -> bytes:
 @pytest.fixture
 def markdown_bytes() -> bytes:
     return (FIXTURES / "procedimiento_revision.md").read_bytes()
+
+
+# --- Phase 7 formats ----------------------------------------------------------------------
+
+S_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
+A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
+XLSX_MAIN_CT = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+PPTX_MAIN_CT = "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"
+
+
+def _ct(main_part: str, main_ct: str) -> str:
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        f'<Override PartName="/{main_part}" ContentType="{main_ct}"/></Types>'
+    )
+
+
+def build_xlsx(
+    sheets: dict[str, list[list[str | int]]],
+    *,
+    main_ct: str = XLSX_MAIN_CT,
+    extra: dict[str, bytes] | None = None,
+) -> bytes:
+    """Minimal synthetic XLSX: strings go to sharedStrings, ints are numeric cells."""
+    strings: list[str] = []
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", _ct("xl/workbook.xml", main_ct))
+        wb_sheets, rels = [], []
+        for i, (name, rows) in enumerate(sheets.items(), start=1):
+            wb_sheets.append(f'<sheet name="{name}" sheetId="{i}" r:id="rId{i}"/>')
+            rels.append(
+                f'<Relationship Id="rId{i}" Type="{R_NS}/worksheet" '
+                f'Target="worksheets/sheet{i}.xml"/>'
+            )
+            xml_rows = []
+            for r, row in enumerate(rows, start=1):
+                cells = []
+                for c, value in enumerate(row):
+                    ref = f"{chr(65 + c)}{r}"
+                    if isinstance(value, int):
+                        cells.append(f'<c r="{ref}"><v>{value}</v></c>')
+                    else:
+                        strings.append(value)
+                        cells.append(f'<c r="{ref}" t="s"><v>{len(strings) - 1}</v></c>')
+                xml_rows.append(f'<row r="{r}">{"".join(cells)}</row>')
+            zf.writestr(
+                f"xl/worksheets/sheet{i}.xml",
+                f'<worksheet xmlns="{S_NS}"><sheetData>{"".join(xml_rows)}</sheetData></worksheet>',
+            )
+        zf.writestr(
+            "xl/workbook.xml",
+            f'<workbook xmlns="{S_NS}" xmlns:r="{R_NS}"><sheets>{"".join(wb_sheets)}</sheets>'
+            "</workbook>",
+        )
+        zf.writestr(
+            "xl/_rels/workbook.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            + "".join(rels)
+            + "</Relationships>",
+        )
+        zf.writestr(
+            "xl/sharedStrings.xml",
+            f'<sst xmlns="{S_NS}">' + "".join(f"<si><t>{s}</t></si>" for s in strings) + "</sst>",
+        )
+        for name, data in (extra or {}).items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def build_pptx(slides: list[list[str]], *, main_ct: str = PPTX_MAIN_CT) -> bytes:
+    """Minimal synthetic PPTX: each slide is a list of paragraphs (first = title)."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", _ct("ppt/presentation.xml", main_ct))
+        ids, rels = [], []
+        for i, paragraphs in enumerate(slides, start=1):
+            ids.append(f'<p:sldId id="{255 + i}" r:id="rId{i}"/>')
+            rels.append(
+                f'<Relationship Id="rId{i}" Type="{R_NS}/slide" Target="slides/slide{i}.xml"/>'
+            )
+            body = "".join(f"<a:p><a:r><a:t>{t}</a:t></a:r></a:p>" for t in paragraphs)
+            zf.writestr(
+                f"ppt/slides/slide{i}.xml",
+                f'<p:sld xmlns:p="{P_NS}" xmlns:a="{A_NS}"><p:cSld><p:spTree><p:sp><p:txBody>'
+                f"{body}</p:txBody></p:sp></p:spTree></p:cSld></p:sld>",
+            )
+        zf.writestr(
+            "ppt/presentation.xml",
+            f'<p:presentation xmlns:p="{P_NS}" xmlns:r="{R_NS}"><p:sldIdLst>{"".join(ids)}'
+            "</p:sldIdLst></p:presentation>",
+        )
+        zf.writestr(
+            "ppt/_rels/presentation.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            + "".join(rels)
+            + "</Relationships>",
+        )
+    return buf.getvalue()
+
+
+def build_eml(
+    subject: str = "Cambio de turno de guardias",
+    body: str = "El Equipo de Operaciones cubre la guardia del sábado. Código TURNO-7.",
+    *,
+    html: str | None = None,
+    attachment: bytes | None = None,
+) -> bytes:
+    from email.message import EmailMessage
+
+    msg = EmailMessage()
+    msg["From"] = "Ana Ficticia <ana@ejemplo.invalid>"
+    msg["To"] = "operaciones@ejemplo.invalid"
+    msg["Subject"] = subject
+    msg["Date"] = "Fri, 27 Nov 2026 10:00:00 +0100"
+    if html is not None:
+        msg.set_content(html, subtype="html")
+    else:
+        msg.set_content(body)
+    if attachment is not None:
+        msg.add_attachment(
+            attachment, maintype="application", subtype="octet-stream", filename="malo.exe"
+        )
+    return msg.as_bytes()
+
+
+def build_scanned_pdf(lines: list[str]) -> bytes:
+    """A PDF whose only page is an image of text (no text layer), like a scan."""
+    source = pymupdf.open()
+    page = source.new_page()
+    for i, line in enumerate(lines):
+        page.insert_text((72, 100 + 30 * i), line, fontsize=14)
+    pix = page.get_pixmap(dpi=150)
+    scanned = pymupdf.open()
+    target = scanned.new_page(width=page.rect.width, height=page.rect.height)
+    target.insert_image(target.rect, pixmap=pix)
+    return scanned.tobytes()

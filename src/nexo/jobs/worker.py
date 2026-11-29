@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from nexo.ai.provider import AIResponseError, AIUnavailableError, EmbeddingProvider, LLMProvider
 from nexo.config import Settings
+from nexo.connectors.sync import SYNC_SOURCE, sync_source
 from nexo.ingestion.extractors import ExtractionError
 from nexo.ingestion.pipeline import (
     EMBED_DOCUMENT,
@@ -85,9 +86,22 @@ class Worker:
             self._embed(handle, session, job)
         elif job.kind == EXTRACT_KNOWLEDGE:
             self._extract(handle, session, job)
+        elif job.kind == SYNC_SOURCE:
+            self._sync(handle, session, job)
         else:
             queue.mark_failed(job, "Tipo de trabajo desconocido.")
             session.commit()
+
+    def _sync(self, handle: WorkspaceHandle, session, job: Job) -> None:  # type: ignore[no-untyped-def]
+        try:
+            sync_source(handle, self.settings, job.target_id)
+            queue.mark_done(job)
+        except Exception:
+            session.rollback()
+            log.exception("sync failed ws=%s job=%s", handle.uuid, job.id)
+            job.attempts = job.max_attempts
+            queue.mark_failed(job, GENERIC_ERROR)
+        session.commit()
 
     def _process(self, handle: WorkspaceHandle, session, job: Job) -> None:  # type: ignore[no-untyped-def]
         version = session.get(DocumentVersion, job.target_id)

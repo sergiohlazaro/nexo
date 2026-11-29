@@ -31,23 +31,24 @@ class DocxReadError(Exception):
     """Problem while reading the content. Safe to show."""
 
 
-def validate_container(path: Path) -> None:
-    """Reject anything that is not a plain, reasonably sized Word document."""
+def validate_container(
+    path: Path,
+    required: str = "word/document.xml",
+    mismatch: str = "El fichero tiene extensión .docx pero no es un documento Word.",
+) -> None:
+    """Reject anything that is not a plain, reasonably sized Office Open XML package
+    (Word by default; also used for Excel and PowerPoint)."""
     try:
         zf = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise DocxRejectedError(
-            "El fichero tiene extensión .docx pero no es un documento Word."
-        ) from exc
+        raise DocxRejectedError(mismatch) from exc
     with zf:
         infos = zf.infolist()
         if len(infos) > MAX_ENTRIES:
             raise DocxRejectedError("El documento contiene demasiados ficheros internos.")
         names = {info.filename for info in infos}
-        if "word/document.xml" not in names or "[Content_Types].xml" not in names:
-            raise DocxRejectedError(
-                "El fichero tiene extensión .docx pero no es un documento Word."
-            )
+        if required not in names or "[Content_Types].xml" not in names:
+            raise DocxRejectedError(mismatch)
         total = 0
         for info in infos:
             if info.flag_bits & 0x1:
@@ -63,7 +64,9 @@ def validate_container(path: Path) -> None:
                 "El documento supera el límite de descompresión (posible bomba ZIP)."
             )
         content_types = _read(zf, "[Content_Types].xml", DocxRejectedError).lower()
-        if "macroenabled" in content_types or "word/vbaproject.bin" in {n.lower() for n in names}:
+        if "macroenabled" in content_types or any(
+            n.lower().endswith("vbaproject.bin") for n in names
+        ):
             raise DocxRejectedError("Los documentos con macros no están permitidos.")
 
 

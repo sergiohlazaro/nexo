@@ -22,6 +22,7 @@ from pathlib import Path
 import nexo
 from nexo.config import Settings
 from nexo.ingestion.extractors import ExtractedDocument, ExtractionError, Unit, extract
+from nexo.ingestion.ocr import options_for
 
 log = logging.getLogger("nexo.sandbox")
 MAX_OUTPUT = 64 * 1024 * 1024
@@ -138,13 +139,17 @@ def run_extraction(kind: str, path: Path, settings: Settings) -> ExtractedDocume
     """Extract text according to NEXO_PARSER_SANDBOX: off, auto (sandbox if available)
     or required (refuse without sandbox)."""
     global _warned
+    ocr = options_for(settings.ocr, settings.ocr_language, settings.ocr_max_pages)
     mode = settings.parser_sandbox
     if mode == "off" or (mode == "auto" and shutil.which("bwrap") is None):
         if mode == "auto" and not _warned:
             log.warning("bubblewrap not found: parsing documents without isolation")
             _warned = True
-        return extract(kind, path)
-    payload = _run(settings, path, ["extract", kind])
+        return extract(kind, path, ocr)
+    args = ["extract", kind]
+    if ocr is not None and kind == "pdf":
+        args += [ocr.language, ocr.tessdata, str(ocr.max_pages)]
+    payload = _run(settings, path, args)
     return ExtractedDocument(
         units=[Unit(u["page"], u["section_path"], u["text"]) for u in payload.get("units", [])],
         page_count=payload.get("page_count"),

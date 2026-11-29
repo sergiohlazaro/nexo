@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% block title %}Carpetas sincronizadas · {{ current_ws.name }}{% endblock %}
+{% block content %}
+{% call page_header('Carpetas sincronizadas', 'Importa los documentos de una carpeta de este equipo y sus cambios.') %}
+  <a class="btn btn--ghost" href="{{ url_for('documents.index', ws_uuid=current_ws.uuid) }}">Documentos</a>
+{% endcall %}
+
+<div class="sync-layout">
+  <div class="stack">
+    {% for row in sources %}
+    {% set s = row.source %}{% set r = row.report %}
+    <section class="card sync-source">
+      <div class="card__head">
+        <div class="sync-source__title">
+          <span class="doc-tools__icon">{{ icon('folder') }}</span>
+          <div>
+            <p class="sync-source__path"><code>{{ s.location }}</code></p>
+            <p class="muted sync-source__meta">
+              {% if row.running %}<span class="badge badge--info">{{ icon('refresh') }}Sincronizando…</span>
+              {% elif s.last_sync_at %}Última sincronización: {{ s.last_sync_at | fecha }}
+              {% else %}Pendiente de la primera sincronización{% endif %}
+              · {{ row.files }} fichero{{ 's' if row.files != 1 }} seguido{{ 's' if row.files != 1 }}
+            </p>
+          </div>
+        </div>
+        {% if current_ws.status == 'active' %}
+        <div class="sync-source__actions">
+          <form method="post" action="{{ url_for('connectors.sync', ws_uuid=current_ws.uuid, source_id=s.id) }}">{{ csrf() }}<button class="btn btn--small btn--primary" type="submit"{% if row.running %} disabled{% endif %}>{{ icon('refresh') }}Sincronizar</button></form>
+          <form method="post" action="{{ url_for('connectors.remove', ws_uuid=current_ws.uuid, source_id=s.id) }}" data-confirm="¿Dejar de sincronizar esta carpeta? Los documentos ya importados se conservan.">{{ csrf() }}<button class="btn btn--small btn--ghost" type="submit">Quitar</button></form>
+        </div>
+        {% endif %}
+      </div>
+      {% if r.error %}
+      <div class="alert alert--error">{{ icon('alert') }}<span>{{ r.error }}</span></div>
+      {% elif s.last_sync_at %}
+      <ul class="sync-stats">
+        <li><strong>{{ r.imported or 0 }}</strong><span>nuevos</span></li>
+        <li><strong>{{ r.new_versions or 0 }}</strong><span>versiones nuevas</span></li>
+        <li><strong>{{ r.unchanged or 0 }}</strong><span>sin cambios</span></li>
+        <li><strong>{{ (r.ignored or []) | length }}</strong><span>no admitidos</span></li>
+      </ul>
+      {% if r.truncated %}<p class="hint">La carpeta tiene más ficheros de los que se analizan en una sincronización (2 000); el resto no se ha revisado.</p>{% endif %}
+      {% for key, title in [('rejected', 'Rechazados'), ('missing', 'Ya no están en la carpeta (se conservan en NEXO)'), ('skipped_deleted', 'Eliminados en NEXO (no se vuelven a importar)'), ('ignored', 'Formatos no admitidos')] %}
+      {% if r[key] %}
+      <details class="disclosure">
+        <summary>{{ title }} ({{ r[key] | length }})</summary>
+        <ul class="sync-list">{% for item in r[key] %}<li>{{ item }}</li>{% endfor %}</ul>
+      </details>
+      {% endif %}
+      {% endfor %}
+      {% endif %}
+    </section>
+    {% else %}
+    <section class="card empty">
+      <span class="empty__icon">{{ icon('folder') }}</span>
+      <p class="empty__title">No hay carpetas sincronizadas</p>
+      <p class="muted">Añade una carpeta para importar sus documentos sin subirlos uno a uno.</p>
+    </section>
+    {% endfor %}
+  </div>
+
+  {% if current_ws.status == 'active' %}
+  <aside class="card card--compact">
+    <h2 class="card__title card__title--small">{{ icon('plus') }}Añadir carpeta</h2>
+    {% if error %}<div class="alert alert--error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+    <form method="post" class="form">
+      {{ csrf() }}
+      <div class="field">
+        <label for="path">Ruta de la carpeta</label>
+        <input id="path" name="path" value="{{ path }}" required maxlength="1000" placeholder="/mnt/c/Users/…/Cliente A" spellcheck="false" autocomplete="off">
+        <p class="hint">Las unidades de Windows están en <code>/mnt/c</code>, <code>/mnt/d</code>… Se incluyen las subcarpetas.</p>
+      </div>
+      <div class="form__actions"><button class="btn btn--primary" type="submit">{{ icon('plus') }}Añadir y sincronizar</button></div>
+    </form>
+    <ul class="sync-rules">
+      <li>Los ficheros nuevos se importan; los modificados, como versión nueva.</li>
+      <li>NEXO nunca borra ni modifica nada de la carpeta, ni borra documentos si desaparecen.</li>
+      <li>Se ignoran ficheros ocultos, temporales de Office y enlaces simbólicos.</li>
+      <li>Todo se queda en este equipo.</li>
+    </ul>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,11 +1,13 @@
-"""Command line: `nexo serve | web | worker | db upgrade | user create | sandbox-check`."""
+"""Command line: `nexo serve | web | worker | db | user | backup | workspace | sandbox-check`."""
 
 from __future__ import annotations
 
 import logging
 import signal
+import subprocess
 import sys
 import threading
+from pathlib import Path
 
 import click
 
@@ -165,3 +167,228 @@ def user_create(username: str, password: str, allow_weak_password: bool) -> None
     finally:
         ctx.close()
     click.echo(f"Usuario «{username}» creado.")
+
+
+@main.group(help="Copias de seguridad completas del directorio de datos.")
+def backup() -> None:
+    pass
+
+
+@backup.command("create", help="Crea una copia (se puede hacer con NEXO en marcha).")
+@click.option("--keep", default=7, show_default=True, help="Copias que se conservan.")
+def backup_create(keep: int) -> None:
+    from nexo.services import backup as svc
+
+    settings = _settings()
+    try:
+        path = svc.create(settings, keep=keep)
+    except svc.BackupError as exc:
+        raise click.ClickException(str(exc)) from exc
+    report = svc.verify(path)
+    click.echo(f"Copia creada: {path}")
+    click.echo(f"Espacios: {report.workspaces} · originales: {report.files} · verificada: sí")
+    click.echo("Contiene la documentación sin cifrar: guárdala en un lugar protegido.")
+
+
+@backup.command("list", help="Lista las copias existentes.")
+def backup_list() -> None:
+    from nexo.services import backup as svc
+
+    paths = svc.list_backups(_settings())
+    if not paths:
+        click.echo("No hay copias.")
+    for path in paths:
+        click.echo(f"{path.name}  {path.stat().st_size / 1024 / 1024:.1f} MB")
+
+
+@backup.command("verify", help="Comprueba la integridad de una copia.")
+@click.argument("path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+def backup_verify(path: Path) -> None:
+    from nexo.services import backup as svc
+
+    report = svc.verify(path)
+    if not report.ok:
+        for error in report.errors[:10]:
+            click.echo(f"  ✗ {error}", err=True)
+        raise click.ClickException("La copia no supera la verificación.")
+    click.echo(
+        f"Copia correcta ({report.created_at}): {report.workspaces} espacios, "
+        f"{report.files} originales."
+    )
+
+
+@backup.command("restore", help="Restaura una copia en un directorio de datos vacío.")
+@click.argument("path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--data-dir",
+    required=True,
+    type=click.Path(file_okay=False, path_type=Path),
+    help="Directorio de destino (vacío o inexistente).",
+)
+def backup_restore(path: Path, data_dir: Path) -> None:
+    from dataclasses import replace
+
+    from nexo.services import backup as svc
+
+    settings = replace(_settings(), data_dir=data_dir.expanduser().resolve())
+    try:
+        svc.restore(path, settings)
+    except svc.BackupError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"Copia restaurada en {settings.data_dir}.")
+    click.echo("Para usarla: NEXO_DATA_DIR=<ese directorio> y después `uv run nexo db upgrade`.")
+
+
+@main.group(help="Espacios de trabajo.")
+def workspace() -> None:
+    pass
+
+
+@workspace.command("list", help="Lista los espacios.")
+def workspace_list() -> None:
+    from sqlalchemy import select
+
+    from nexo import open_stores
+    from nexo.storage.global_models import Workspace
+
+    ctx = open_stores(_settings())
+    try:
+        with ctx.global_store.session() as s:
+            for ws in s.scalars(select(Workspace).where(Workspace.status != "deleted")):
+                click.echo(f"{ws.uuid}  {ws.name}  ({ws.status})")
+    finally:
+        ctx.close()
+
+
+@workspace.command("export", help="Exporta un espacio a un archivo .nexo.")
+@click.argument("ws_uuid")
+@click.option("-o", "--output", required=True, type=click.Path(dir_okay=False, path_type=Path))
+def workspace_export(ws_uuid: str, output: Path) -> None:
+    from nexo import open_stores
+    from nexo.services import transfer
+    from nexo.storage.stores import WorkspaceNotFoundError
+
+    ctx = open_stores(_settings())
+    try:
+        with ctx.global_store.session() as s:
+            transfer.export_workspace(s, ctx.workspace_store, ws_uuid, output)
+    except (transfer.TransferError, WorkspaceNotFoundError) as exc:
+        raise click.ClickException("El espacio no existe.") from exc
+    finally:
+        ctx.close()
+    click.echo(f"Espacio exportado: {output}")
+
+
+@workspace.command("import", help="Importa un archivo .nexo como espacio nuevo.")
+@click.argument("path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--user", "username", required=True, help="Usuario propietario del espacio.")
+@click.option("--name", default=None, help="Nombre del espacio (por defecto, el original).")
+def workspace_import(path: Path, username: str, name: str | None) -> None:
+    from sqlalchemy import select
+
+    from nexo import open_stores
+    from nexo.services import transfer
+    from nexo.storage.global_models import User
+
+    ctx = open_stores(_settings())
+    try:
+        with ctx.global_store.session() as s:
+            user_id = s.scalar(select(User.id).where(User.username == username))
+            if user_id is None:
+                raise click.ClickException(f"No existe el usuario «{username}».")
+            ws = transfer.import_workspace(s, ctx.workspace_store, path, user_id, name)
+            s.commit()
+            click.echo(f"Espacio importado: «{ws.name}» ({ws.uuid}).")
+    except transfer.TransferError as exc:
+        raise click.ClickException(str(exc)) from exc
+    finally:
+        ctx.close()
+
+
+@main.command("sync", help="Sincroniza ahora las carpetas de todos los espacios (o de uno).")
+@click.option("--workspace", "ws_uuid", default=None, help="UUID de un espacio concreto.")
+def sync_command(ws_uuid: str | None) -> None:
+    from sqlalchemy import select
+
+    from nexo import open_stores
+    from nexo.connectors.sync import sync_source
+    from nexo.storage.global_models import Workspace
+    from nexo.storage.workspace_models import ConnectorSource
+
+    settings = _settings()
+    ctx = open_stores(settings)
+    try:
+        with ctx.global_store.session() as s:
+            query = select(Workspace).where(Workspace.status == "active")
+            if ws_uuid:
+                query = query.where(Workspace.uuid == ws_uuid)
+            spaces = [(w.uuid, w.name) for w in s.scalars(query)]
+        for uuid_, name in spaces:
+            handle = ctx.workspace_store.open(uuid_)
+            with handle.session() as s:
+                sources = [(c.id, c.location) for c in s.scalars(select(ConnectorSource))]
+            for source_id, location in sources:
+                r = sync_source(handle, settings, source_id)
+                status = (
+                    f"error: {r.error}"
+                    if r.error
+                    else (
+                        f"{r.imported} nuevos, {r.new_versions} versiones, "
+                        f"{r.unchanged} sin cambios, {len(r.rejected)} rechazados"
+                    )
+                )
+                click.echo(f"{name} · {location}: {status}")
+        click.echo("Los documentos nuevos los procesa el worker (`nexo serve`).")
+    finally:
+        ctx.close()
+
+
+@main.group(help="Servicio systemd de usuario (arranque automático y copia diaria).")
+def service() -> None:
+    pass
+
+
+@service.command("install", help="Escribe las unidades systemd de usuario.")
+@click.option(
+    "--unit-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    default=None,
+    help="Directorio de unidades (por defecto ~/.config/systemd/user).",
+)
+@click.option("--enable", is_flag=True, help="Además, activa y arranca el servicio y la copia.")
+def service_install(unit_dir: Path | None, enable: bool) -> None:
+    from nexo import deploy
+
+    workdir = Path.cwd()
+    executable = Path(sys.prefix) / "bin" / "nexo"
+    env_file = workdir / ".env"
+    units = deploy.render_units(executable, workdir, env_file if env_file.is_file() else None)
+    for path in deploy.write_units(units, unit_dir or deploy.default_unit_dir()):
+        click.echo(f"Escrito: {path}")
+    commands = [
+        ["systemctl", "--user", "daemon-reload"],
+        ["systemctl", "--user", "enable", "--now", deploy.SERVICE],
+        ["systemctl", "--user", "enable", "--now", deploy.BACKUP_TIMER],
+    ]
+    if enable:
+        for command in commands:
+            subprocess.run(command, check=True)  # noqa: S603 - fixed argv
+        click.echo("Servicio activo: http://127.0.0.1:5000")
+    else:
+        click.echo("Para activarlo:")
+        for command in commands:
+            click.echo("  " + " ".join(command))
+
+
+@service.command("status", help="Estado del servicio y de la copia diaria.")
+def service_status() -> None:
+    from nexo import deploy
+
+    for unit in (deploy.SERVICE, deploy.BACKUP_TIMER):
+        result = subprocess.run(  # noqa: S603 - fixed argv
+            ["systemctl", "--user", "is-active", unit],  # noqa: S607
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        click.echo(f"{unit}: {result.stdout.strip() or 'desconocido'}")

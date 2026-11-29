@@ -3,6 +3,7 @@
 {% block title %}Documentos · {{ current_ws.name }}{% endblock %}
 {% block content %}
 {% call page_header('Documentos', current_ws.name) %}
+  <a class="btn" href="{{ url_for('connectors.index', ws_uuid=current_ws.uuid) }}">{{ icon('folder') }}Carpetas sincronizadas</a>
   <a class="btn" href="{{ url_for('documents.compare_view', ws_uuid=current_ws.uuid) }}">{{ icon('diff') }}Comparar</a>
 {% endcall %}
 
@@ -15,7 +16,7 @@
   {{ csrf() }}
   <span class="dropzone__icon">{{ icon('upload') }}</span>
   <p class="dropzone__title">Arrastra aquí tus documentos o <label class="link" for="files">selecciónalos</label></p>
-  <p class="hint">PDF, Word (.docx), Markdown o texto (UTF-8). Hasta {{ max_upload_mb }} MB por subida. Se procesan en segundo plano.</p>
+  <p class="hint">PDF, Word, Excel, PowerPoint, Markdown, texto, CSV, JSON o correo (.eml). Hasta {{ max_upload_mb }} MB por subida. Se procesan en segundo plano.</p>
   <input class="visually-hidden" id="files" name="files" type="file" multiple
          accept="{{ accept }}" x-ref="input" x-on:change="submit">
   <noscript><button class="btn btn--primary" type="submit">Subir</button></noscript>

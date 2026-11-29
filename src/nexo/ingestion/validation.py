@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from nexo.ingestion import textformats
 from nexo.ingestion.docx import DOCX_MIME, DocxRejectedError, validate_container
+from nexo.ingestion.office import PPTX_MIME, XLSX_MIME
 
 # Extension -> declared kind. Only formats with an extractor are accepted.
 ALLOWED_EXTENSIONS = {
@@ -13,12 +15,34 @@ ALLOWED_EXTENSIONS = {
     ".markdown": "markdown",
     ".txt": "text",
     ".docx": "docx",
+    ".xlsx": "xlsx",
+    ".pptx": "pptx",
+    ".csv": "csv",
+    ".json": "json",
+    ".eml": "eml",
 }
 MIME_TYPES = {
     "pdf": "application/pdf",
     "markdown": "text/markdown",
     "text": "text/plain",
     "docx": DOCX_MIME,
+    "xlsx": XLSX_MIME,
+    "pptx": PPTX_MIME,
+    "csv": "text/csv",
+    "json": "application/json",
+    "eml": "message/rfc822",
+}
+# Office Open XML packages: kind -> (main part, message when the content does not match).
+OOXML = {
+    "docx": ("word/document.xml", "El fichero tiene extensión .docx pero no es un documento Word."),
+    "xlsx": (
+        "xl/workbook.xml",
+        "El fichero tiene extensión .xlsx pero no es una hoja de cálculo de Excel.",
+    ),
+    "pptx": (
+        "ppt/presentation.xml",
+        "El fichero tiene extensión .pptx pero no es una presentación de PowerPoint.",
+    ),
 }
 
 # Signatures of binary formats that must never be accepted as text.
@@ -56,16 +80,15 @@ def detect_kind(filename: str, path: Path) -> tuple[str, str]:
     with path.open("rb") as fh:
         head = fh.read(1024)
 
-    if declared == "docx":
+    if declared in OOXML:
+        required, mismatch = OOXML[declared]
         if not head.startswith(b"PK\x03\x04"):
-            raise UploadRejectedError(
-                "El fichero tiene extensión .docx pero no es un documento Word."
-            )
+            raise UploadRejectedError(mismatch)
         try:
-            validate_container(path)
+            validate_container(path, required, mismatch)
         except DocxRejectedError as exc:
             raise UploadRejectedError(str(exc)) from exc
-        return "docx", MIME_TYPES["docx"]
+        return declared, MIME_TYPES[declared]
 
     if declared == "pdf":
         if b"%PDF-" not in head:
@@ -79,8 +102,17 @@ def detect_kind(filename: str, path: Path) -> tuple[str, str]:
     data = path.read_bytes()
     if b"\x00" in data:
         raise UploadRejectedError("El fichero de texto contiene datos binarios.")
+    if declared == "eml":  # e-mail may use any charset: the parser decodes it
+        if not textformats.looks_like_email(data[:16384]):
+            raise UploadRejectedError("El fichero .eml no parece un correo electrónico.")
+        return "eml", MIME_TYPES["eml"]
     try:
         data.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise UploadRejectedError("El fichero de texto debe estar codificado en UTF-8.") from exc
+    if declared == "json":
+        try:
+            textformats.load_json(data.decode("utf-8-sig"))
+        except textformats.TextFormatError as exc:
+            raise UploadRejectedError(str(exc)) from exc
     return declared, MIME_TYPES[declared]

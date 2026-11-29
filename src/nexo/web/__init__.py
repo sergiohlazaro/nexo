@@ -11,6 +11,7 @@ def register(app: Flask) -> None:
     from nexo.web import (
         assistant,
         auth,
+        connectors,
         diagrams,
         documents,
         errors,
@@ -55,6 +56,7 @@ def register(app: Flask) -> None:
         global_search,
         skills,
         diagrams,
+        connectors,
         system,
     ):
         app.register_blueprint(module.bp)

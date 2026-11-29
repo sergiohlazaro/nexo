@@ -5,6 +5,34 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Fase 7 — 29-11-2026 — Conectores, copias, rendimiento y despliegue
+
+#### Añadido
+
+- Formatos Excel (.xlsx), PowerPoint (.pptx), CSV, JSON y correo (.eml), con validación por
+  contenido (macros, ZIP, DTD, anidación) y apartados por hoja, diapositiva, filas, clave o
+  cabecera/mensaje; los adjuntos de correo se listan y nunca se abren.
+- OCR opcional de PDF escaneados con Tesseract (español) dentro del aislamiento
+  (`NEXO_OCR`, `NEXO_OCR_LANGUAGE`, `NEXO_OCR_MAX_PAGES`).
+- Carpetas sincronizadas (migración `w0007`): importan ficheros nuevos y cambios como
+  versiones, sin borrar nunca; informe por sincronización; `nexo sync`.
+- Copias de seguridad completas con NEXO en marcha, verificadas por hash, privadas y con
+  rotación: `nexo backup create | list | verify | restore`.
+- Exportar un espacio (web y `nexo workspace export`) e importarlo como espacio nuevo
+  (`nexo workspace import`), con validación de hashes, rutas y esquema de la base.
+- Configuración: modelo del índice semántico de cada espacio y avisos de modelos que no
+  coinciden o no están en LM Studio.
+- Servicio systemd de usuario endurecido y copia diaria: `nexo service install | status`.
+- `docs/RENDIMIENTO.md` y pruebas `-m perf` con 10 000 fragmentos.
+- ADR 0016: SQLCipher evaluado (viable; pendiente de la gestión de la clave).
+
+#### Cambiado
+
+- Editar espacio: la exportación aparece junto al formulario; el nombre del fichero
+  exportado conserva las letras sin tilde («sintetico» en lugar de «sint-tico»).
+- `import nexo` ya no carga Flask ni SQLAlchemy (la aplicación está en `nexo.app`): el
+  análisis aislado pasa de ≈ 1 s a ≈ 0,37 s por documento.
+
 ### Fase 6 — 28-11-2026 — Habilidades y automatización controlada
 
 #### Añadido
