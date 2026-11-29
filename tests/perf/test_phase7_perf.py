@@ -100,12 +100,19 @@ def test_indexing_throughput_and_memory(settings, sandbox):
             f"({elapsed / 20 * 1000:.0f} ms/documento) · memoria máx. del proceso {rss:.0f} MB"
         )
 
-        from nexo.services import backup
+        from conftest import PASSWORD, USERNAME
+        from nexo.services import backup, encryption
 
+        c = app.extensions["nexo"]
+        start = time.perf_counter()
+        with c.global_store.session() as s:
+            encryption.enable(s, c.settings, USERNAME, PASSWORD)
+        c.workspace_store.dispose_all()
+        print(f"[7.6] activar cifrado (20 documentos): {time.perf_counter() - start:.2f} s")
         start = time.perf_counter()
         path = backup.create(app.extensions["nexo"].settings)
         print(
-            f"[7.6] copia de seguridad: {time.perf_counter() - start:.2f} s, "
+            f"[7.6] copia de seguridad cifrada: {time.perf_counter() - start:.2f} s, "
             f"{path.stat().st_size / 1024:.0f} KB"
         )
     finally:

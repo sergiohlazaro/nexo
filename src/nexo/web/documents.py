@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import io
+
 from flask import (
     Blueprint,
     abort,
@@ -206,11 +208,13 @@ def row(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def
 def original(workspace, handle, db, document_id: int):  # type: ignore[no-untyped-def]
     doc = _document_or_404(db, document_id)
     version = _requested_version(doc)
-    path = documents.original_file(handle, version)
-    if not path.is_file():
+    try:
+        with documents.original_file(handle, version) as path:
+            data = path.read_bytes()  # uploads are size-limited; decrypted copy is removed
+    except FileNotFoundError:
         abort(404)
     return send_file(
-        path,
+        io.BytesIO(data),
         mimetype=version.mime_type,
         as_attachment=version.kind != "pdf",  # only PDFs open inline (browser viewer)
         download_name=version.original_filename,

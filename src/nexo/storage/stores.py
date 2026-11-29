@@ -18,6 +18,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from nexo.config import Settings
+from nexo.crypto import keyring
 from nexo.storage import migrations
 from nexo.storage.db import make_engine, utcnow
 from nexo.storage.workspace_models import WorkspaceMeta
@@ -60,6 +61,8 @@ class WorkspaceHandle:
     uuid: str
     root: Path
     session_factory: sessionmaker[Session]
+    file_key: bytes | None = None  # originals are encrypted when set (ADR 0017)
+    tmp_dir: Path | None = None  # where decrypted originals are materialised briefly
 
     @property
     def files_dir(self) -> Path:
@@ -71,6 +74,7 @@ class WorkspaceHandle:
 
 class WorkspaceStore:
     def __init__(self, settings: Settings, max_open: int = 16) -> None:
+        self.settings = settings
         self.base = settings.workspaces_dir
         self.max_open = max_open
         self._engines: OrderedDict[str, Engine] = OrderedDict()
@@ -84,13 +88,27 @@ class WorkspaceStore:
     def db_path(self, ws_uuid: str) -> Path:
         return self.root_for(ws_uuid) / "workspace.db"
 
+    def db_key(self, ws_uuid: str) -> str | None:
+        """SQLCipher key of a workspace; None when encryption is off. Raises
+        keyring.LockedError while NEXO is locked."""
+        if not keyring.enabled(self.settings):
+            return None
+        return keyring.workspace_db_key(keyring.require_master(self.settings), ws_uuid)
+
+    def file_key(self, ws_uuid: str) -> bytes | None:
+        if not keyring.enabled(self.settings):
+            return None
+        return keyring.files_key(keyring.require_master(self.settings), ws_uuid)
+
     def _engine(self, ws_uuid: str) -> Engine:
         with self._lock:
             engine = self._engines.get(ws_uuid)
             if engine is not None:
                 self._engines.move_to_end(ws_uuid)
                 return engine
-            engine = make_engine(self.db_path(ws_uuid), load_vec=True)
+            engine = make_engine(
+                self.db_path(ws_uuid), load_vec=True, key=lambda: self.db_key(ws_uuid)
+            )
             self._engines[ws_uuid] = engine
             while len(self._engines) > self.max_open:
                 _, old = self._engines.popitem(last=False)
@@ -114,13 +132,16 @@ class WorkspaceStore:
         db = self.db_path(ws_uuid)
         if not db.is_file():
             raise WorkspaceNotFoundError(ws_uuid)
-        if migrations.current_revision(db) != migrations.head_revision("workspace"):
+        key = self.db_key(ws_uuid)
+        if migrations.current_revision(db, key) != migrations.head_revision("workspace"):
             raise WorkspaceNeedsMigrationError(ws_uuid)
         engine = self._engine(ws_uuid)
         return WorkspaceHandle(
             uuid=ws_uuid,
             root=self.root_for(ws_uuid),
             session_factory=sessionmaker(engine, expire_on_commit=False),
+            file_key=self.file_key(ws_uuid),
+            tmp_dir=self.settings.tmp_dir,
         )
 
     def upgrade(self, ws_uuid: str) -> bool:
@@ -128,12 +149,13 @@ class WorkspaceStore:
         db = self.db_path(ws_uuid)
         if not db.is_file():
             raise WorkspaceNotFoundError(ws_uuid)
-        current = migrations.current_revision(db)
+        key = self.db_key(ws_uuid)
+        current = migrations.current_revision(db, key)
         head = migrations.head_revision("workspace")
         if current == head:
             return False
         self.close(ws_uuid)
-        migrations.backup(db, current or "base")
+        migrations.backup(db, current or "base", key)
         migrations.upgrade(self._engine(ws_uuid), "workspace")
         return True
 

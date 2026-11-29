@@ -115,11 +115,14 @@ def db() -> None:
 @db.command("upgrade", help="Crea o migra la base global y todos los espacios.")
 def db_upgrade() -> None:
     from nexo.config import ensure_data_dirs
+    from nexo.crypto import keyring
     from nexo.services.workspaces import upgrade_all
     from nexo.storage.stores import GlobalStore, WorkspaceStore
 
     _logging()
     settings = _settings()
+    if keyring.is_locked(settings):
+        raise click.ClickException("Los datos están cifrados y bloqueados: ejecuta `nexo unlock`.")
     ensure_data_dirs(settings)
     global_store = GlobalStore(settings)
     global_store.upgrade()
@@ -167,6 +170,18 @@ def user_create(username: str, password: str, allow_weak_password: bool) -> None
     finally:
         ctx.close()
     click.echo(f"Usuario «{username}» creado.")
+    from nexo.crypto import keyring
+
+    if keyring.enabled(settings):
+        master = keyring.master_key(settings)
+        if master is None:
+            click.echo(
+                "Los datos están cifrados y bloqueados: este usuario no podrá abrirlos hasta "
+                "que alguien con acceso ejecute `nexo encryption add-user`."
+            )
+        else:
+            keyring.add_user(settings, master, username, password)
+            click.echo("Tiene acceso a los datos cifrados.")
 
 
 @main.group(help="Copias de seguridad completas del directorio de datos.")
@@ -174,7 +189,7 @@ def backup() -> None:
     pass
 
 
-@backup.command("create", help="Crea una copia (se puede hacer con NEXO en marcha).")
+@backup.command("create", help="Crea una copia cifrada (se puede hacer con NEXO en marcha).")
 @click.option("--keep", default=7, show_default=True, help="Copias que se conservan.")
 def backup_create(keep: int) -> None:
     from nexo.services import backup as svc
@@ -184,10 +199,13 @@ def backup_create(keep: int) -> None:
         path = svc.create(settings, keep=keep)
     except svc.BackupError as exc:
         raise click.ClickException(str(exc)) from exc
-    report = svc.verify(path)
+    report = svc.verify(path, settings)
     click.echo(f"Copia creada: {path}")
-    click.echo(f"Espacios: {report.workspaces} · originales: {report.files} · verificada: sí")
-    click.echo("Contiene la documentación sin cifrar: guárdala en un lugar protegido.")
+    click.echo(
+        f"Espacios: {report.workspaces} · originales: {report.files} · "
+        f"verificada: {'sí' if report.ok else 'NO'}"
+    )
+    click.echo("Va cifrada: se abre con la contraseña de un usuario o la clave de recuperación.")
 
 
 @backup.command("list", help="Lista las copias existentes.")
@@ -201,12 +219,25 @@ def backup_list() -> None:
         click.echo(f"{path.name}  {path.stat().st_size / 1024 / 1024:.1f} MB")
 
 
+def _backup_secret(recovery: bool) -> tuple[str | None, str]:
+    if recovery:
+        return None, click.prompt("Clave de recuperación", hide_input=True)
+    username = click.prompt("Usuario")
+    return username, click.prompt("Contraseña", hide_input=True)
+
+
 @backup.command("verify", help="Comprueba la integridad de una copia.")
 @click.argument("path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-def backup_verify(path: Path) -> None:
+@click.option("--recovery", is_flag=True, help="Abrirla con la clave de recuperación.")
+def backup_verify(path: Path, recovery: bool) -> None:
+    from nexo.crypto import keyring
     from nexo.services import backup as svc
 
-    report = svc.verify(path)
+    settings = _settings()
+    username, secret = (None, None)
+    if recovery or keyring.master_key(settings) is None:
+        username, secret = _backup_secret(recovery)
+    report = svc.verify(path, settings, username, secret)
     if not report.ok:
         for error in report.errors[:10]:
             click.echo(f"  ✗ {error}", err=True)
@@ -225,18 +256,22 @@ def backup_verify(path: Path) -> None:
     type=click.Path(file_okay=False, path_type=Path),
     help="Directorio de destino (vacío o inexistente).",
 )
-def backup_restore(path: Path, data_dir: Path) -> None:
+@click.option("--recovery", is_flag=True, help="Abrirla con la clave de recuperación.")
+def backup_restore(path: Path, data_dir: Path, recovery: bool) -> None:
     from dataclasses import replace
 
     from nexo.services import backup as svc
 
     settings = replace(_settings(), data_dir=data_dir.expanduser().resolve())
+    username, secret = _backup_secret(recovery)
     try:
-        svc.restore(path, settings)
+        svc.restore(path, settings, username, secret)
     except svc.BackupError as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(f"Copia restaurada en {settings.data_dir}.")
-    click.echo("Para usarla: NEXO_DATA_DIR=<ese directorio> y después `uv run nexo db upgrade`.")
+    click.echo(
+        "Para usarla: NEXO_DATA_DIR=<ese directorio>, `uv run nexo db upgrade` e inicia sesión."
+    )
 
 
 @main.group(help="Espacios de trabajo.")
@@ -260,10 +295,13 @@ def workspace_list() -> None:
         ctx.close()
 
 
-@workspace.command("export", help="Exporta un espacio a un archivo .nexo.")
+@workspace.command("export", help="Exporta un espacio a un archivo .nexo cifrado.")
 @click.argument("ws_uuid")
 @click.option("-o", "--output", required=True, type=click.Path(dir_okay=False, path_type=Path))
-def workspace_export(ws_uuid: str, output: Path) -> None:
+@click.password_option(
+    "--passphrase", prompt="Frase de cifrado del archivo", confirmation_prompt="Repítela"
+)
+def workspace_export(ws_uuid: str, output: Path, passphrase: str) -> None:
     from nexo import open_stores
     from nexo.services import transfer
     from nexo.storage.stores import WorkspaceNotFoundError
@@ -271,8 +309,10 @@ def workspace_export(ws_uuid: str, output: Path) -> None:
     ctx = open_stores(_settings())
     try:
         with ctx.global_store.session() as s:
-            transfer.export_workspace(s, ctx.workspace_store, ws_uuid, output)
-    except (transfer.TransferError, WorkspaceNotFoundError) as exc:
+            transfer.export_workspace(s, ctx.workspace_store, ws_uuid, output, passphrase)
+    except transfer.TransferError as exc:
+        raise click.ClickException(str(exc)) from exc
+    except WorkspaceNotFoundError as exc:
         raise click.ClickException("El espacio no existe.") from exc
     finally:
         ctx.close()
@@ -284,6 +324,13 @@ def workspace_export(ws_uuid: str, output: Path) -> None:
 @click.option("--user", "username", required=True, help="Usuario propietario del espacio.")
 @click.option("--name", default=None, help="Nombre del espacio (por defecto, el original).")
 def workspace_import(path: Path, username: str, name: str | None) -> None:
+    from nexo.services.transfer import is_encrypted_archive
+
+    passphrase = (
+        click.prompt("Frase de cifrado del archivo", hide_input=True)
+        if is_encrypted_archive(path)
+        else None
+    )
     from sqlalchemy import select
 
     from nexo import open_stores
@@ -296,7 +343,7 @@ def workspace_import(path: Path, username: str, name: str | None) -> None:
             user_id = s.scalar(select(User.id).where(User.username == username))
             if user_id is None:
                 raise click.ClickException(f"No existe el usuario «{username}».")
-            ws = transfer.import_workspace(s, ctx.workspace_store, path, user_id, name)
+            ws = transfer.import_workspace(s, ctx.workspace_store, path, user_id, name, passphrase)
             s.commit()
             click.echo(f"Espacio importado: «{ws.name}» ({ws.uuid}).")
     except transfer.TransferError as exc:
@@ -392,3 +439,128 @@ def service_status() -> None:
             check=False,
         )
         click.echo(f"{unit}: {result.stdout.strip() or 'desconocido'}")
+
+
+def _global_session(settings):  # type: ignore[no-untyped-def]
+    from nexo.storage.stores import GlobalStore
+
+    return GlobalStore(settings)
+
+
+@main.group(help="Cifrado de los datos en reposo (SQLCipher y originales cifrados).")
+def encryption() -> None:
+    pass
+
+
+@encryption.command("enable", help="Cifra los datos existentes (con NEXO detenido).")
+@click.option("--username", prompt="Usuario")
+@click.password_option(prompt="Contraseña", confirmation_prompt=False)
+def encryption_enable(username: str, password: str) -> None:
+    from nexo.services import encryption as svc
+
+    settings = _settings()
+    store = _global_session(settings)
+    try:
+        with store.session() as s:
+            report = svc.enable(s, settings, username, password)
+    except svc.EncryptionError as exc:
+        raise click.ClickException(str(exc)) from exc
+    finally:
+        store.dispose()
+    click.echo(f"Cifrado activado: {report.workspaces} espacios, {report.files} originales.")
+    click.echo("")
+    click.echo("CLAVE DE RECUPERACIÓN (apúntala en papel y guárdala fuera del equipo;")
+    click.echo("es la única forma de recuperar los datos si olvidas la contraseña):")
+    click.echo("")
+    click.echo(f"    {report.recovery_key}")
+    click.echo("")
+    if len(password) < 12:
+        click.echo(
+            "AVISO: tu contraseña tiene menos de 12 caracteres. El cifrado es tan fuerte "
+            "como ella; cámbiala por una frase larga.",
+            err=True,
+        )
+    if report.plain_leftovers:
+        click.echo("Quedan copias SIN cifrar de versiones anteriores:")
+        for path in report.plain_leftovers:
+            click.echo(f"  {path}")
+        if click.confirm("¿Borrarlas ahora?", default=True):
+            for path in report.plain_leftovers:
+                path.unlink(missing_ok=True)
+            click.echo("Borradas (el borrado no es forense).")
+
+
+@encryption.command("status", help="Muestra si el cifrado está activo y desbloqueado.")
+def encryption_status() -> None:
+    from nexo.crypto import keyring
+
+    settings = _settings()
+    if not keyring.enabled(settings):
+        click.echo("Cifrado: desactivado (activa con `nexo encryption enable`).")
+        return
+    data = keyring.load(settings)
+    users = sorted(k[5:] for k in data["wraps"] if k.startswith("user:"))
+    click.echo(f"Cifrado: activado desde {data['created_at']}")
+    click.echo(f"Estado: {'bloqueado' if keyring.is_locked(settings) else 'desbloqueado'}")
+    click.echo(f"Usuarios con acceso: {', '.join(users)}")
+
+
+@encryption.command("add-user", help="Da acceso a los datos cifrados a otro usuario.")
+@click.option("--username", prompt="Usuario")
+@click.password_option(prompt="Contraseña de ese usuario", confirmation_prompt=False)
+def encryption_add_user(username: str, password: str) -> None:
+    from nexo.services import encryption as svc
+
+    settings = _settings()
+    store = _global_session(settings)
+    try:
+        with store.session() as s:
+            svc.add_user(s, settings, username, password)
+    except svc.EncryptionError as exc:
+        raise click.ClickException(str(exc)) from exc
+    finally:
+        store.dispose()
+    click.echo(f"«{username}» ya puede desbloquear los datos.")
+
+
+@encryption.command(
+    "recover", help="Contraseña olvidada: fija una nueva con la clave de recuperación."
+)
+@click.option("--username", prompt="Usuario")
+@click.option("--recovery-key", prompt="Clave de recuperación", hide_input=True)
+@click.password_option(prompt="Nueva contraseña", confirmation_prompt="Repite la contraseña")
+def encryption_recover(username: str, recovery_key: str, password: str) -> None:
+    from nexo.services import encryption as svc
+
+    settings = _settings()
+    store = _global_session(settings)
+    try:
+        with store.session() as s:
+            svc.recover(s, settings, recovery_key, username, password)
+    except svc.EncryptionError as exc:
+        raise click.ClickException(str(exc)) from exc
+    finally:
+        store.dispose()
+    click.echo("Contraseña cambiada y acceso a los datos restablecido.")
+
+
+@main.command("unlock", help="Desbloquea los datos cifrados (p. ej. para la copia diaria).")
+@click.option("--username", prompt="Usuario")
+@click.password_option(prompt="Contraseña", confirmation_prompt=False)
+def unlock_command(username: str, password: str) -> None:
+    from nexo.crypto import keyring
+
+    settings = _settings()
+    if not keyring.enabled(settings):
+        raise click.ClickException("El cifrado no está activado.")
+    if not keyring.unlock(settings, username, password):
+        raise click.ClickException("Usuario o contraseña incorrectos, o sin acceso a los datos.")
+    click.echo("Datos desbloqueados hasta que cierres sesión, ejecutes `nexo lock` o reinicies.")
+
+
+@main.command("lock", help="Bloquea los datos cifrados ahora.")
+def lock_command() -> None:
+    from nexo.crypto import keyring
+
+    keyring.lock(_settings())
+    click.echo("Datos bloqueados. NEXO pedirá la contraseña para volver a abrirlos.")

@@ -6,10 +6,12 @@ import time
 
 from flask import Flask, Response, abort, g, redirect, request, session, url_for
 
+from nexo.crypto import keyring
 from nexo.storage.global_models import User
 from nexo.web.helpers import nexo
 
 PUBLIC_ENDPOINTS = frozenset({"auth.login", "static"})
+UNLOCK_ENDPOINTS = frozenset({"auth.unlock", "auth.logout", "static", "system.ai_status"})
 IDLE_TIMEOUT_S = 2 * 60 * 60
 
 CSP = "; ".join(
@@ -57,6 +59,13 @@ def init_app(app: Flask) -> None:
                 session.clear()
         if g.user is None and request.endpoint not in PUBLIC_ENDPOINTS:
             return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
+        if (
+            g.user is not None
+            and request.endpoint not in UNLOCK_ENDPOINTS
+            and keyring.is_locked(nexo().settings)
+        ):
+            nexo().workspace_store.dispose_all()
+            return redirect(url_for("auth.unlock", next=request.full_path.rstrip("?")))
         return None
 
     @app.teardown_request

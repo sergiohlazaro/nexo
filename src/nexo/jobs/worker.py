@@ -12,6 +12,7 @@ from sqlalchemy import select
 from nexo.ai.provider import AIResponseError, AIUnavailableError, EmbeddingProvider, LLMProvider
 from nexo.config import Settings
 from nexo.connectors.sync import SYNC_SOURCE, sync_source
+from nexo.crypto import keyring
 from nexo.ingestion.extractors import ExtractionError
 from nexo.ingestion.pipeline import (
     EMBED_DOCUMENT,
@@ -67,10 +68,14 @@ class Worker:
     def run_once(self) -> int:
         """Process every due job in every workspace. Returns the number of jobs run."""
         processed = 0
+        if keyring.is_locked(self.settings):
+            # Encrypted and locked: nothing can be read until someone logs in.
+            self.workspace_store.dispose_all()
+            return 0
         for ws_uuid in self._workspaces():
             try:
                 handle = self.workspace_store.open(ws_uuid)
-            except (WorkspaceNotFoundError, WorkspaceNeedsMigrationError):
+            except (WorkspaceNotFoundError, WorkspaceNeedsMigrationError, keyring.LockedError):
                 continue
             with handle.session() as session:
                 queue.recover_expired(session)

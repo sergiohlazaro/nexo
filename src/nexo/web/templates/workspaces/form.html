@@ -31,11 +31,20 @@
 {% if editing %}
 <aside class="card card--compact ws-edit__export">
   <h2 class="card__title card__title--small">{{ icon('archive') }}Exportar el espacio</h2>
-  <p class="muted">Descarga un archivo <code>.nexo</code> con la base de datos y los originales de este espacio, verificable por hash. Sirve para archivar un cliente o moverlo a otro equipo; se importa con <code>uv run nexo workspace import</code>.</p>
-  <p class="hint">El archivo contiene toda la documentación del cliente sin cifrar: guárdalo en un lugar protegido.</p>
-  <form method="post" action="{{ url_for('workspaces.export', ws_uuid=workspace.uuid) }}">
+  <p class="muted">Descarga un archivo <code>.nexo</code> cifrado con la base de datos y los originales de este espacio. Sirve para archivar un cliente o moverlo a otro equipo, e importarlo desde «Espacios de trabajo».</p>
+  {% if export_error %}<div class="alert alert--error" role="alert">{{ icon('alert') }}<span>{{ export_error }}</span></div>{% endif %}
+  <form method="post" class="form" action="{{ url_for('workspaces.export', ws_uuid=workspace.uuid) }}">
     {{ csrf() }}
-    <button class="btn" type="submit">{{ icon('archive') }}Exportar espacio</button>
+    <div class="field">
+      <label for="passphrase">Frase de cifrado</label>
+      <input id="passphrase" name="passphrase" type="password" required minlength="10" autocomplete="new-password">
+    </div>
+    <div class="field">
+      <label for="passphrase_confirm">Repite la frase</label>
+      <input id="passphrase_confirm" name="passphrase_confirm" type="password" required minlength="10" autocomplete="new-password">
+    </div>
+    <p class="hint">Al menos 10 caracteres. Sin ella no se puede abrir el archivo: NEXO no la guarda.</p>
+    <button class="btn" type="submit">{{ icon('archive') }}Exportar cifrado</button>
   </form>
 </aside>
 {% endif %}

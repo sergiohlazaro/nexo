@@ -13,11 +13,14 @@ import io
 import json
 import os
 import re
-import sqlite3
 import tarfile
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
+
+from nexo.crypto import primitives
 
 _CHUNK = 1024 * 1024
 MAX_MANIFEST = 16 * 1024 * 1024
@@ -35,19 +38,6 @@ class Report:
     errors: list[str] = field(default_factory=list)
 
 
-def snapshot(db_path: Path, target: Path) -> Path:
-    """Consistent copy of a live SQLite database (online backup API, safe with WAL)."""
-    src = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-    dst = sqlite3.connect(target)
-    try:
-        src.backup(dst)
-    finally:
-        dst.close()
-        src.close()
-    target.chmod(0o600)
-    return target
-
-
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as fh:
@@ -63,28 +53,71 @@ def safe_name(name: str) -> bool:
     return all(p not in (".", "..") and _SAFE_PART.fullmatch(p) for p in parts)
 
 
-def write(dest: Path, manifest: dict[str, Any], entries: list[tuple[str, Path]]) -> Path:
-    """Write the archive atomically with mode 0600."""
-    manifest = {**manifest, "files": {name: sha256_file(path) for name, path in entries}}
+@dataclass(frozen=True)
+class Lazy:
+    """An entry produced on demand (e.g. an original decrypted only while it is added)."""
+
+    sha256: str
+    materialize: Callable[[], AbstractContextManager[Path]]
+
+
+Entry = tuple[str, Path | Lazy]
+
+
+def write(
+    dest: Path,
+    manifest: dict[str, Any],
+    entries: list[Entry],
+    encrypt: tuple[bytes, bytes] | None = None,
+) -> Path:
+    """Write the archive atomically with mode 0600. With `encrypt=(key, header)` the
+    tar.gz is written straight into an AES-GCM stream (no plaintext archive on disk)."""
+    hashes = {
+        name: src.sha256 if isinstance(src, Lazy) else sha256_file(src) for name, src in entries
+    }
+    manifest = {**manifest, "files": hashes}
     dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp = dest.with_name(f".{dest.name}.parcial")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        with os.fdopen(fd, "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz") as tar:
-            data = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
-            info = tarfile.TarInfo("manifest.json")
-            info.size, info.mode = len(data), 0o600
-            tar.addfile(info, io.BytesIO(data))
-            for name, path in entries:
-                info = tarfile.TarInfo(name)
-                info.size, info.mode = path.stat().st_size, 0o600
-                with path.open("rb") as fh:
-                    tar.addfile(info, fh)
+        with os.fdopen(fd, "wb") as raw:
+            sink = primitives.EncryptingWriter(raw, *encrypt) if encrypt else raw
+            with tarfile.open(fileobj=sink, mode="w|gz" if encrypt else "w:gz") as tar:
+                data = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
+                info = tarfile.TarInfo("manifest.json")
+                info.size, info.mode = len(data), 0o600
+                tar.addfile(info, io.BytesIO(data))
+                for name, src in entries:
+                    with (
+                        src.materialize()
+                        if isinstance(src, Lazy)
+                        else contextlib.nullcontext(src) as path
+                    ):
+                        info = tarfile.TarInfo(name)
+                        info.size, info.mode = path.stat().st_size, 0o600
+                        with path.open("rb") as fh:
+                            tar.addfile(info, fh)
+            if encrypt:
+                sink.close()
         tmp.replace(dest)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
     return dest
+
+
+@contextlib.contextmanager
+def decrypted(path: Path, key: bytes, tmp_dir: Path) -> Iterator[tuple[Path, bytes]]:
+    """Decrypt an encrypted archive to a private temporary file; yields (path, header)."""
+    tmp_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    plain = tmp_dir / f"archivo-{os.urandom(8).hex()}.tar.gz"
+    fd = os.open(plain, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with path.open("rb") as src, os.fdopen(fd, "wb") as out:
+            header = primitives.decrypt_file(src, out, key)
+        yield plain, header
+    finally:
+        plain.unlink(missing_ok=True)
 
 
 def _open(path: Path) -> tarfile.TarFile:

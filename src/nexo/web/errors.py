@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from flask import Flask, render_template
+from flask import Flask, render_template, request
 from werkzeug.exceptions import HTTPException, InternalServerError
 
 log = logging.getLogger(__name__)
@@ -51,7 +51,9 @@ def init_app(app: Flask) -> None:
                 "«nexo db upgrade» para migrarlo; se hará una copia previa."
             )
         if code == 413:
-            limit = app.extensions["nexo"].settings.max_upload_mb
+            settings = app.extensions["nexo"].settings
+            importing = request.endpoint == "workspaces.import_workspace"
+            limit = settings.max_import_mb if importing else settings.max_upload_mb
             detail = f"El tamaño máximo por subida es de {limit} MB."
         return _render(code, detail)
 

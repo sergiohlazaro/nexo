@@ -1,7 +1,7 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 7 — implementada y revisada en el navegador el 29-11-2026** (ver §4.1).
-Siguiente paso: cierre del MVP (ver incidencias abiertas). Fase 7 (conectores, copias de seguridad, SQLCipher, rendimiento, systemd).
+**Fase actual: 8 — Cifrado en reposo e importación web: implementada y revisada en el navegador el 29-11-2026** (ver §4.1).
+Siguiente paso: mejoras aplazadas (sincronización automática, BitLocker, servicio systemd activo). Fase 7 (conectores, copias de seguridad, SQLCipher, rendimiento, systemd).
 
 ## 1. Fases
 
@@ -14,6 +14,7 @@ Siguiente paso: cierre del MVP (ver incidencias abiertas). Fase 7 (conectores, c
 | 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ✅ Hecha (27-11-2026). Los pasos ordenados de procedimiento pasan a la Fase 5 |
 | 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ✅ Hecha (28-11-2026) |
 | 6 | Habilidades (RACI, exportación, resumen, glosario, cambios entre versiones), diagramas, procesamiento incremental, análisis aislado con bubblewrap, menú plegable | ✅ Hecha (28-11-2026) |
+| 8 | Cifrado en reposo (SQLCipher, originales), copias y exportaciones cifradas, importación de espacios desde la web | ✅ Hecha (29-11-2026) |
 | 7 | Conectores locales, formatos XLSX/PPTX/CSV/JSON/EML, OCR, copias de seguridad, exportación de espacios, rendimiento, modelos, systemd, evaluación de SQLCipher | ✅ Hecha (29-11-2026) |
 
 ## 2. Decisiones de la Fase 0 (todas aprobadas el 27-11-2026)
@@ -208,6 +209,20 @@ un *spike* con ADR, sin cifrar las bases de la aplicación en esta fase.
 | 7.8 | Servicio systemd de usuario endurecido generado por `nexo service install` (sin activarlo sin permiso); `nexo service status` | [A] + [M] |
 | 7.9 | SQLCipher evaluado (compatibilidad con FTS5 y `sqlite-vec`, rendimiento, gestión de clave) y decisión en ADR 0016 | [M] |
 
+### Fase 8 — Cifrado en reposo e importación web
+
+Decisiones del 29-11-2026: `cryptography` y `sqlcipher3`; desbloqueo con la contraseña de
+acceso; clave desbloqueada en memoria temporal (ADR 0017).
+
+| # | Criterio | Verificación |
+|---|---|---|
+| 8.1 | `nexo encryption enable` cifra las bases (SQLCipher) y los originales existentes; ni la base ni los originales contienen texto legible; la búsqueda, el índice semántico y la descarga siguen funcionando | [A] |
+| 8.2 | Iniciar sesión desbloquea; cerrar sesión, `nexo lock` o reiniciar bloquean; bloqueado, la web pide la contraseña y el worker no procesa | [A] |
+| 8.3 | Clave de recuperación (una sola vez) que permite fijar una contraseña nueva; acceso para más usuarios (`add-user`) | [A] |
+| 8.4 | Copias siempre cifradas, restaurables en otro directorio con la contraseña o la clave de recuperación; manipulación detectada; no se hacen con NEXO bloqueado | [A] |
+| 8.5 | Exportaciones cifradas con una frase (mín. 10 caracteres); importación con la frase, recifrado con las claves del equipo | [A] |
+| 8.6 | Importación de espacios desde la web (archivo, frase, nombre), con límite propio (`NEXO_MAX_IMPORT_MB`) | [A] + [M] |
+
 ### 4.1. Estado de los criterios (27-11-2026)
 
 Ejecución: `uv run pytest` → **82 pruebas en verde** (incluida la e2e de `nexo serve`), Ruff
@@ -264,7 +279,12 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 | 7.6 | ✅ `docs/RENDIMIENTO.md` (búsqueda en 10 000 fragmentos ≈ 35–40 ms; aislamiento ≈ 0,37 s por documento) |
 | 7.7 | ✅ `tests/integration/test_models_panel.py` |
 | 7.8 | ✅ Unidades generadas y validadas con `systemd-analyze verify`; no se han activado en este equipo (decisión del usuario) |
-| 7.9 | ✅ `spikes/sqlcipher_spike.py` + ADR 0016: viable; no se activa hasta resolver la gestión de la clave |
+| 7.9 | ✅ `spikes/sqlcipher_spike.py` + ADR 0016: viable; implementado en la Fase 8 (ADR 0017) |
+
+| Fase 8 | Estado |
+|---|---|
+| 8.1–8.3 | ✅ `tests/integration/test_encryption.py` (10 pruebas) y `tests/unit/test_crypto.py` (formato de flujo, manipulación, truncado, clave errónea) |
+| 8.4–8.6 | ✅ `tests/integration/test_backup.py` (13 pruebas: copias cifradas, restauración con contraseña y con clave de recuperación, exportación/importación con frase, importación web) |
 
 ## 5. Incidencias abiertas
 
@@ -299,10 +319,12 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
   `NEXO_PARSER_SANDBOX=required` para impedirlo).
 - Fase 6: el resumen y el glosario usan como mucho los primeros fragmentos del documento
   (límite de contexto del modelo de 4 B); en documentos largos son parciales.
-- Fase 7: las copias de seguridad y los archivos `.nexo` contienen la documentación sin
-  cifrar (ADR 0016); guárdalos en un lugar protegido. Cifrarlos es la siguiente mejora.
-- Fase 7: la importación de espacios solo está en la CLI (`nexo workspace import`): los
-  archivos suelen superar el límite de subida web.
+- ~~Fase 7: copias y `.nexo` sin cifrar; importación solo por CLI~~ Resuelto en la Fase 8.
+- Fase 8: el cifrado es tan fuerte como la contraseña de acceso (ADR 0017); con 4 caracteres
+  es débil frente a quien copie `keyring.json`. Cambiarla por una frase larga.
+- Fase 8: la base global (usuarios, nombres de espacios, auditoría) no se cifra.
+- Fase 8: la copia diaria programada falla si NEXO está bloqueado (tras reiniciar, hasta
+  iniciar sesión o ejecutar `nexo unlock`).
 - Fase 7: la sincronización de carpetas es a petición (botón o `nexo sync`); no vigila
   cambios en tiempo real. Con el servicio systemd puede programarse.
 - Fase 7: el OCR depende de la calidad del escaneo; el texto obtenido se marca con una

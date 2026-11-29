@@ -45,6 +45,7 @@ class Settings:
     host: str = "127.0.0.1"
     port: int = 5000
     max_upload_mb: int = 50
+    max_import_mb: int = 2048  # workspace archives (.nexo) imported from the web
     llm_base_url: str = "http://localhost:1234/v1"
     llm_chat_model: str = ""
     llm_embedding_model: str = ""
@@ -66,6 +67,9 @@ class Settings:
     ocr_language: str = "spa"
     ocr_max_pages: int = 50
     testing: bool = False
+    # Where the unlocked data key lives (memory filesystem). None: /run/user/<uid>/nexo or
+    # /dev/shm/nexo-<uid>. Tests point it to a temporary folder.
+    runtime_dir: Path | None = None
     extra_allowed_hosts: tuple[str, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
@@ -144,6 +148,7 @@ def load_settings(env_file: str | os.PathLike[str] | None = ".env") -> Settings:
         parser_timeout = int(env.get("NEXO_PARSER_TIMEOUT_S", "120"))
         parser_memory = int(env.get("NEXO_PARSER_MEMORY_MB", "1024"))
         ocr_max_pages = int(env.get("NEXO_OCR_MAX_PAGES", "50"))
+        max_import_mb = int(env.get("NEXO_MAX_IMPORT_MB", "2048"))
     except ValueError as exc:
         raise ConfigError(
             "NEXO_PORT, NEXO_MAX_UPLOAD_MB, NEXO_LLM_TIMEOUT_S y NEXO_PARSER_* deben ser números."
@@ -155,6 +160,7 @@ def load_settings(env_file: str | os.PathLike[str] | None = ".env") -> Settings:
         host=env.get("NEXO_HOST", "127.0.0.1"),
         port=port,
         max_upload_mb=max_upload_mb,
+        max_import_mb=max_import_mb,
         llm_base_url=env.get("NEXO_LLM_BASE_URL", "http://localhost:1234/v1"),
         llm_chat_model=env.get("NEXO_LLM_CHAT_MODEL", ""),
         llm_embedding_model=env.get("NEXO_LLM_EMBEDDING_MODEL", ""),

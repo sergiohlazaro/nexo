@@ -1,6 +1,7 @@
 # ADR 0016 — SQLCipher: evaluado, no se activa todavía
 
-- Estado: **aceptado** (Fase 7, 29-11-2026)
+- Estado: **sustituido** por el ADR 0017 (29-11-2026): el cifrado se implementó con
+  la gestión de claves descrita allí.
 - Fecha: 29-11-2026
 
 ## Contexto

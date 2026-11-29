@@ -10,7 +10,7 @@ from nexo.config import Settings
 from nexo.ingestion.chunking import chunk_units
 from nexo.ingestion.extractors import extract
 from nexo.ingestion.sandbox import run_extraction
-from nexo.ingestion.storage import original_path
+from nexo.ingestion.storage import materialize
 from nexo.search import semantic
 from nexo.storage.db import utcnow
 from nexo.storage.stores import WorkspaceHandle
@@ -34,12 +34,12 @@ def process_version(
     version = session.get(DocumentVersion, version_id)
     if version is None or version.document.deleted_at is not None:
         return  # deleted while queued: nothing to do
-    path = original_path(handle.files_dir, version.sha256)
-    extracted = (
-        run_extraction(version.kind, path, settings)
-        if settings is not None
-        else extract(version.kind, path)
-    )
+    with materialize(handle.files_dir, version.sha256, handle.file_key, handle.tmp_dir) as path:
+        extracted = (
+            run_extraction(version.kind, path, settings)
+            if settings is not None
+            else extract(version.kind, path)
+        )
     chunks = chunk_units(extracted.units)
 
     # Incremental: keep the vectors of unchanged text before the old chunks (and, through

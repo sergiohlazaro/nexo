@@ -5,6 +5,29 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Fase 8 — 29-11-2026 — Cifrado en reposo e importación web
+
+#### Añadido
+
+- Cifrado en reposo (ADR 0017): clave de datos envuelta con Argon2id por usuario y con una
+  clave de recuperación; bases de espacio con SQLCipher y originales con AES-256-GCM.
+- Desbloqueo al iniciar sesión y bloqueo al cerrarla; página «Datos bloqueados»; el worker
+  espera mientras NEXO está bloqueado.
+- `nexo encryption enable | status | add-user | recover`, `nexo unlock`, `nexo lock`.
+- Importación de espacios desde la web («Espacios de trabajo» → «Importar espacio»), con
+  `NEXO_MAX_IMPORT_MB`.
+
+#### Cambiado
+
+- Las copias (`.nexobak`) van siempre cifradas y se abren con una contraseña o la clave de
+  recuperación; exigen el cifrado activado.
+- Las exportaciones `.nexo` van cifradas con una frase elegida al exportar (mín. 10
+  caracteres); se siguen aceptando las exportaciones sin cifrar de la Fase 7.
+- Todas las conexiones SQLite usan `sqlcipher3`.
+- Las exportaciones descargadas desde la web no dejan copia en `tmp/`.
+- README reorganizado en 13 apartados (piezas, empleados, flujo, arquitectura, líneas
+  rojas, IA, instalación, uso, estructura, configuración, pruebas, estado y glosario).
+
 ### Fase 7 — 29-11-2026 — Conectores, copias, rendimiento y despliegue
 
 #### Añadido

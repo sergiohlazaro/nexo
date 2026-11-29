@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-import sqlite3
 from functools import cache
 from pathlib import Path
 from typing import Literal
 
+import sqlcipher3
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine
+
+from nexo.storage.db import KeySource, connect, snapshot
 
 Kind = Literal["global", "workspace"]
 _MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
@@ -30,14 +32,14 @@ def head_revision(kind: Kind) -> str:
     return head
 
 
-def current_revision(db_path: Path) -> str | None:
-    """Read the applied revision without going through SQLAlchemy (cheap, read-only)."""
+def current_revision(db_path: Path, key: KeySource = None) -> str | None:
+    """Read the applied revision without going through SQLAlchemy (cheap)."""
     if not db_path.exists():
         return None
-    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    conn = connect(db_path, key)
     try:
         row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
-    except sqlite3.OperationalError:
+    except sqlcipher3.DatabaseError:  # no table yet, or wrong key
         return None
     finally:
         conn.close()
@@ -58,18 +60,12 @@ def downgrade(engine: Engine, kind: Kind, revision: str) -> None:
         command.downgrade(cfg, revision)
 
 
-def backup(db_path: Path, suffix: str) -> Path:
-    """Copy a database with SQLite's online backup API (consistent even with WAL)."""
+def backup(db_path: Path, suffix: str, key: KeySource = None) -> Path:
+    """Copy a database with the online backup API (consistent even with WAL); an
+    encrypted database stays encrypted."""
     target = db_path.with_name(f"{db_path.name}.pre-{suffix}")
-    src = sqlite3.connect(db_path)
-    dst = sqlite3.connect(target)
-    try:
-        src.backup(dst)
-    finally:
-        dst.close()
-        src.close()
-    target.chmod(0o600)
-    return target
+    target.unlink(missing_ok=True)
+    return snapshot(db_path, target, key)
 
 
 @cache

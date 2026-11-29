@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, page_header, csrf %}
+{% block title %}Importar espacio{% endblock %}
+{% block content %}
+{% call page_header('Importar espacio', 'Crea un espacio nuevo a partir de un archivo .nexo exportado desde NEXO.') %}
+  <a class="btn btn--ghost" href="{{ url_for('workspaces.index') }}">Volver</a>
+{% endcall %}
+<div class="ws-edit">
+  <section class="card card--form">
+    {% if error %}<div class="alert alert--error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+    <form method="post" class="form" enctype="multipart/form-data" data-busy="Importando y comprobando el archivo…">
+      {{ csrf() }}
+      <div class="field">
+        <label for="file">Archivo .nexo <span class="req" aria-hidden="true">*</span></label>
+        <input id="file" name="file" type="file" accept=".nexo" required>
+        <p class="hint">Hasta {{ max_import_mb }} MB.</p>
+      </div>
+      <div class="field">
+        <label for="passphrase">Frase de cifrado del archivo</label>
+        <input id="passphrase" name="passphrase" type="password" autocomplete="off">
+        <p class="hint">La que se eligió al exportarlo.</p>
+      </div>
+      <div class="field">
+        <label for="name">Nombre del espacio</label>
+        <input id="name" name="name" value="{{ name }}" maxlength="120" placeholder="Por defecto, el original con «(importado)»">
+      </div>
+      <div class="form__actions">
+        <button class="btn btn--primary" type="submit">{{ icon('upload') }}Importar</button>
+        <span class="muted" data-busy-text></span>
+      </div>
+    </form>
+  </section>
+  <aside class="card card--compact ws-edit__export">
+    <h2 class="card__title card__title--small">{{ icon('info') }}Qué se comprueba</h2>
+    <ul class="sync-rules">
+      <li>Que la frase de cifrado sea correcta y el archivo no se haya modificado.</li>
+      <li>El hash de cada fichero y que no haya rutas ni ficheros inesperados.</li>
+      <li>Que la base de datos tenga exactamente la estructura de NEXO.</li>
+      <li>Siempre se crea un espacio nuevo: nunca se sobrescribe uno existente.</li>
+      <li>Si el cifrado está activo, los datos importados se cifran con las claves de este equipo.</li>
+    </ul>
+  </aside>
+</div>
+{% endblock %}

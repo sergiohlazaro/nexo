@@ -90,3 +90,20 @@ def _verify(password_hash: str, password: str) -> bool:
         return _hasher.verify(password_hash, password)
     except (VerificationError, InvalidHashError):
         return False
+
+
+def verify_password(session: Session, username: str, password: str) -> User | None:
+    """Check a password without the login side effects (CLI operations)."""
+    user = session.scalar(select(User).where(User.username == username.strip()))
+    if user is None or not _verify(user.password_hash, password):
+        return None
+    return user
+
+
+def set_password(session: Session, user: User, password: str) -> None:
+    if not password:
+        raise UserError("La contraseña no puede estar vacía.")
+    user.password_hash = _hasher.hash(password)
+    user.failed_logins = 0
+    user.locked_until = None
+    audit.record(session, "password_reset", user_id=user.id)

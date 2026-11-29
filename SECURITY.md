@@ -205,12 +205,25 @@ no que el fragmento respalde semánticamente la frase (riesgo residual 5).
 | Copias y exportaciones con datos de clientes | Permisos `0600` en carpeta `0700`; advertencia en web y CLI; **sin cifrar** (riesgo residual 8) |
 | Servicio en segundo plano | Unidad de usuario (sin root), `NoNewPrivileges`, `UMask=0077`; sigue escuchando solo en `127.0.0.1` |
 
+## 5 quinquies. Cifrado en reposo (Fase 8, 29-11-2026)
+
+| Amenaza | Control |
+|---|---|
+| Copia del disco de WSL, de una copia o de un `.nexo` | Bases SQLCipher, originales AES-256-GCM, copias cifradas con la clave de datos, exportaciones con frase (Argon2id) |
+| Adivinar la contraseña a partir de `keyring.json` | Argon2id 256 MiB / 3 pasadas (≈ 0,8 s por intento); aviso si la contraseña tiene menos de 12 caracteres |
+| Manipular o truncar ficheros cifrados | AES-GCM por bloques con contador y marca de último bloque; cabecera autenticada; el original va ligado a su hash |
+| Fichero de clave desbloqueada en un `/dev/shm` compartido | Directorio propio 0700, se rechaza si es un enlace o de otro usuario; fichero 0600; se borra al cerrar sesión, con `nexo lock` o al reiniciar |
+| Pérdida de la contraseña | Clave de recuperación de 128 bits mostrada una vez (`nexo encryption recover`) |
+| Copias en claro de antes del cifrado | `encryption enable` las lista y ofrece borrarlas |
+
 ## 6. Riesgos residuales aceptados (MVP)
 
 1. Parser nativo de PDF aislado con bubblewrap (Fase 6); queda el riesgo de un fallo del
    núcleo o de `bwrap`, y en modo `auto` sin `bwrap` se analiza sin aislar (con aviso).
 2. API de LM Studio sin autenticación en loopback, accesible a otros procesos locales.
-3. Sin cifrado a nivel de aplicación; depende de BitLocker (pendiente de confirmar).
+3. Cifrado en reposo (ADR 0017, Fase 8) tan fuerte como la contraseña de acceso; la base
+   global no se cifra; mientras NEXO está desbloqueado la clave está en un fichero en
+   memoria legible por otros procesos del mismo usuario.
 4. El borrado no es forense.
 5. La validación de citas comprueba existencia y autorización, no implicación semántica.
 6. **Contraseña corta por decisión del propietario** (27-11-2026): `nexo user create
@@ -226,8 +239,8 @@ no que el fragmento respalde semánticamente la frase (riesgo residual 5).
    asistentes del navegador con documentos de clientes y desactivarlo en Edge
    (Configuración → Copilot y barra lateral), o abrir NEXO en un perfil del navegador sin
    asistentes.
-8. **Copias y exportaciones sin cifrar** (Fase 7, ADR 0016): contienen toda la
-   documentación. Guardarlas en un medio protegido (BitLocker o similar).
+8. ~~Copias y exportaciones sin cifrar~~ Resuelto en la Fase 8: copias cifradas con la
+   clave de datos y exportaciones con una frase (ADR 0017).
 
 ## 7. Configuración segura de referencia
 

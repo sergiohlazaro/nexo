@@ -25,6 +25,7 @@
 {% endmacro %}
 {% block content %}
 {% call page_header('Espacios de trabajo', 'Cada espacio guarda sus datos en una base separada: ninguna consulta cruza espacios.') %}
+  <a class="btn" href="{{ url_for('workspaces.import_workspace') }}">{{ icon('upload') }}Importar espacio</a>
   <a class="btn btn--primary" href="{{ url_for('workspaces.create') }}">{{ icon('plus') }}Nuevo espacio</a>
 {% endcall %}
 

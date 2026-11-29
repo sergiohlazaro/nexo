@@ -14,7 +14,7 @@ Uso individual, local-first, sin dependencias cloud obligatorias.
 
 ## Estado actual
 
-Fase: **7 — Conectores, copias, rendimiento y despliegue: hecha y revisada en el navegador** (29-11-2026). Siguiente: **cierre del MVP** (actualiza esta línea al cerrar cada fase).
+Fase: **8 — Cifrado en reposo e importación web: hecha y revisada en el navegador** (29-11-2026) (actualiza esta línea al cerrar cada fase).
 
 ## Decisiones (aprobadas en la Fase 0, 27-11-2026)
 
@@ -37,7 +37,7 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 | Citas | El LLM cita **alias por petición** (`F1…Fn`); el código valida contra el mapa de fragmentos recuperados y autorizados | 🔄 | 0010 |
 | Dependencias | **uv** + `uv.lock`, Python 3.13 del sistema (`requires-python >= 3.12`) | 🔄 | 0012 |
 | Autenticación | Usuario local por CLI, Argon2id, sesión `SameSite=Strict`, CSRF, CSP estricta | ✅ | 0014 |
-| Cifrado en reposo | BitLocker en el anfitrión; SQLCipher evaluado y viable, pendiente de la gestión de la clave | 🔄 | 0016 |
+| Cifrado en reposo | SQLCipher por espacio + originales AES-GCM; clave de datos envuelta con la contraseña (Argon2id) y clave de recuperación; desbloqueo al iniciar sesión | 🔄 | 0016, 0017 |
 | Docker | No se usa en el MVP. El análisis aislado usa **bubblewrap** (sin red, solo lectura, límites) | 🔄 | 0013, 0015 |
 
 ## Reglas de seguridad (no negociables)
@@ -69,13 +69,14 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 
 ## Comandos
 
-Verificados el 29-11-2026 (Fases 1–7), desde la raíz del repositorio:
+Verificados el 29-11-2026 (Fases 1–8), desde la raíz del repositorio:
 
 - Entorno: `uv sync` (crea `.venv` con el Python 3.13 del sistema a partir de `uv.lock`)
 - Crear o migrar bases: `uv run nexo db upgrade`
 - Crear usuario: `uv run nexo user create`
 - Comprobar el aislamiento del análisis: `uv run nexo sandbox-check`
-- Copias: `uv run nexo backup create` · `verify` · `restore FICHERO --data-dir DIR`
+- Cifrado: `uv run nexo encryption enable` (con NEXO detenido) · `status` · `nexo unlock` · `nexo lock`
+- Copias (cifradas): `uv run nexo backup create` · `verify` · `restore FICHERO --data-dir DIR [--recovery]`
 - Espacios: `uv run nexo workspace export UUID -o F.nexo` · `import F.nexo --user U`
 - Carpetas sincronizadas: `uv run nexo sync`
 - Servicio systemd de usuario: `uv run nexo service install` (activar con `--enable`)

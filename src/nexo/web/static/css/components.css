@@ -628,3 +628,4 @@ textarea { resize: vertical; }
 .ws-edit__export p { font-size: var(--text-sm); }
 .ws-edit__export .hint { margin-bottom: var(--space-4); }
 @media (max-width: 1000px) { .ws-edit { grid-template-columns: 1fr; } }
+.unlock__logout { margin-top: var(--space-4); text-align: center; }

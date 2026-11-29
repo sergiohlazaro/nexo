@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import date
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import BinaryIO
 
 from sqlalchemy import delete, select
@@ -99,7 +99,7 @@ def _store_version(
                 if document is None:
                     return UploadResult(display, False, "El documento ya no existe.")
                 previous = document.current_version
-            storage.store(spooled, handle.files_dir)
+            storage.store(spooled, handle.files_dir, handle.file_key)
             try:
                 version = DocumentVersion(
                     document=document,
@@ -211,8 +211,9 @@ def tags_in_use(session: Session) -> list[Tag]:
     )
 
 
-def original_file(handle: WorkspaceHandle, version: DocumentVersion) -> Path:
-    return storage.original_path(handle.files_dir, version.sha256)
+def original_file(handle: WorkspaceHandle, version: DocumentVersion):  # type: ignore[no-untyped-def]
+    """Context manager yielding a plaintext path of the original (see storage.materialize)."""
+    return storage.materialize(handle.files_dir, version.sha256, handle.file_key, handle.tmp_dir)
 
 
 # --- Changes -------------------------------------------------------------------------

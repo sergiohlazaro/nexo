@@ -36,6 +36,17 @@ def settings(tmp_path: Path) -> Settings:
         llm_base_url="http://127.0.0.1:9/v1",
         max_upload_mb=2,
         parser_sandbox="off",  # isolation is covered by tests/integration/test_sandbox.py
+        runtime_dir=tmp_path / "run",  # unlocked key of encrypted installations
+    )
+
+
+@pytest.fixture(autouse=True)
+def fast_kdf(monkeypatch):
+    """Argon2id with production parameters takes ~1 s; tests use cheap ones."""
+    from nexo.crypto import primitives
+
+    monkeypatch.setattr(
+        primitives, "DEFAULT_KDF", primitives.KdfParams(time_cost=1, memory_kib=8, parallelism=1)
     )
 
 
