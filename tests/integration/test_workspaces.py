@@ -1,7 +1,7 @@
 import re
 import stat
 
-from conftest import create_workspace
+from conftest import add_user, create_workspace
 from nexo.storage import migrations
 from nexo.storage.stores import WorkspaceNeedsMigrationError
 
@@ -123,3 +123,16 @@ def test_sidebar_groups_are_collapsible_without_inline_scripts(client):
     assert html.count("data-nav-toggle") == 4
     assert 'aria-expanded="true"' in html
     assert "<script>" not in html and " onclick=" not in html
+
+
+def test_new_users_start_with_the_personal_workspace(app):
+    from nexo.services import workspaces as svc
+
+    user_id = add_user(app, "nueva", "contraseña-de-prueba-larga")
+    c = app.extensions["nexo"]
+    with c.global_store.session() as s:
+        svc.create_default(s, c.workspace_store, user_id)
+        s.commit()
+        (ws,) = svc.list_for_user(s, user_id)
+    assert ws.name == "Conocimiento personal" and ws.status == "active"
+    assert c.workspace_store.open(ws.uuid).session() is not None

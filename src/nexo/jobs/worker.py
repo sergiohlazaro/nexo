@@ -24,6 +24,7 @@ from nexo.ingestion.pipeline import (
 from nexo.jobs import queue
 from nexo.knowledge.extraction import EXTRACT_KNOWLEDGE, extract_version
 from nexo.search.semantic import ModelMismatchError
+from nexo.skills.base import RUN_SKILL
 from nexo.storage.db import utcnow
 from nexo.storage.global_models import Workspace
 from nexo.storage.stores import (
@@ -39,6 +40,7 @@ from nexo.storage.workspace_models import (
     STATUS_PROCESSING,
     DocumentVersion,
     Job,
+    SkillRun,
 )
 
 log = logging.getLogger("nexo.worker")
@@ -71,6 +73,7 @@ class Worker:
         if keyring.is_locked(self.settings):
             # Encrypted and locked: nothing can be read until someone logs in.
             self.workspace_store.dispose_all()
+            self.global_store.dispose()
             return 0
         for ws_uuid in self._workspaces():
             try:
@@ -93,9 +96,20 @@ class Worker:
             self._extract(handle, session, job)
         elif job.kind == SYNC_SOURCE:
             self._sync(handle, session, job)
+        elif job.kind == RUN_SKILL:
+            self._skill(session, job)
         else:
             queue.mark_failed(job, "Tipo de trabajo desconocido.")
             session.commit()
+
+    def _skill(self, session, job: Job) -> None:  # type: ignore[no-untyped-def]
+        from nexo.skills import ai_skills
+
+        record = session.get(SkillRun, job.target_id)
+        if record is not None and record.status == "pending":
+            ai_skills.run_queued(session, record, self.llm)
+        queue.mark_done(job)
+        session.commit()
 
     def _sync(self, handle: WorkspaceHandle, session, job: Job) -> None:  # type: ignore[no-untyped-def]
         try:

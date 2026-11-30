@@ -27,7 +27,19 @@ def _logging() -> None:
     )
 
 
-@click.group(help="NEXO: asistente local de conocimiento.")
+class _NexoGroup(click.Group):
+    def invoke(self, ctx: click.Context):  # type: ignore[no-untyped-def]
+        from nexo.crypto.keyring import LockedError
+
+        try:
+            return super().invoke(ctx)
+        except LockedError as exc:
+            raise click.ClickException(
+                "Los datos están cifrados y bloqueados: ejecuta `nexo unlock` o inicia sesión."
+            ) from exc
+
+
+@click.group(cls=_NexoGroup, help="NEXO: asistente local de conocimiento.")
 def main() -> None:
     pass
 
@@ -158,12 +170,14 @@ def user() -> None:
 def user_create(username: str, password: str, allow_weak_password: bool) -> None:
     from nexo import open_stores
     from nexo.services.auth import UserError, create_user
+    from nexo.services.workspaces import create_default
 
     settings = _settings()
     ctx = open_stores(settings)
     try:
         with ctx.global_store.session() as session:
-            create_user(session, username, password, allow_weak_password=allow_weak_password)
+            new = create_user(session, username, password, allow_weak_password=allow_weak_password)
+            create_default(session, ctx.workspace_store, new.id)
             session.commit()
     except UserError as exc:
         raise click.ClickException(str(exc)) from exc
@@ -467,6 +481,9 @@ def encryption_enable(username: str, password: str) -> None:
         raise click.ClickException(str(exc)) from exc
     finally:
         store.dispose()
+    if not report.recovery_key:
+        click.echo("Base global cifrada. Tu clave de recuperación sigue siendo la misma.")
+        return
     click.echo(f"Cifrado activado: {report.workspaces} espacios, {report.files} originales.")
     click.echo("")
     click.echo("CLAVE DE RECUPERACIÓN (apúntala en papel y guárdala fuera del equipo;")

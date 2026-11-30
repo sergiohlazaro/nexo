@@ -37,7 +37,11 @@
   <section class="diff__section diff--{{ section.status }}">
     <h2 class="diff__title">{{ section.title }} <span class="muted">· {{ {'added': 'añadido en B', 'removed': 'eliminado en B', 'changed': 'modificado'}[section.status] }}</span></h2>
     {% for op, text in section.lines %}
+    {% if op == '~' %}
+    <p class="diff__line diff__line--edit"><span class="diff__op" aria-hidden="true">~</span>{% for wop, wtext in section.words[loop.index0] %}{% if wop == '-' %}<del class="diff__word diff__word--del">{{ wtext }}</del>{% elif wop == '+' %}<ins class="diff__word diff__word--add">{{ wtext }}</ins>{% else %}{{ wtext }}{% endif %}{% endfor %}</p>
+    {% else %}
     <p class="diff__line diff__line--{{ {'+': 'add', '-': 'del', '=': 'eq'}[op] }}"><span class="diff__op" aria-hidden="true">{{ op if op != '=' else ' ' }}</span>{{ text }}</p>
+    {% endif %}
     {% endfor %}
   </section>
   {% endif %}

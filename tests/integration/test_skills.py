@@ -250,3 +250,86 @@ def test_skill_run_of_other_workspace_is_404(app, client, ai):
     run_url = resp.headers["Location"]
     other = create_workspace(client, "Otro")
     assert client.get(run_url.replace(ws, other)).status_code == 404
+
+
+def long_document(sections: int = 24) -> bytes:
+    body = "".join(
+        f"## Apartado {n}\n\n"
+        + f"El procedimiento {n} lo coordina el equipo número {n} de la organización. " * 12
+        + "\n\n"
+        for n in range(1, sections + 1)
+    )
+    return (
+        "# Manual sintético largo\n\n" + body + "## Anexo final\n\nZAFIRO es el código "
+        "del sistema de archivo histórico.\n"
+    ).encode()
+
+
+def setup_long(app, client):
+    ws = create_workspace(client)
+    upload(client, ws, "manual.md", long_document())
+    run_worker(app)
+    with app.extensions["nexo"].workspace_store.open(ws).session() as s:
+        doc_id = s.scalar(select(Document.id))
+    return ws, doc_id
+
+
+def test_long_document_summary_reads_every_part_in_the_background(app, client, ai):
+    ws, doc_id = setup_long(app, client)
+
+    def reply(messages):
+        content = messages[-1]["content"]
+        if "AFIRMACIONES PARCIALES" in content:
+            ids = re.findall(r"\[(P\d+)\]", content)
+            return {
+                "afirmaciones": [
+                    {
+                        "texto": "El manual reparte los procedimientos por equipos.",
+                        "citas": ids[:2],
+                    },
+                    {"texto": "Incluye un anexo inventado.", "citas": ["P999"]},
+                ],
+                "no_encontrado": [],
+            }
+        first = re.search(r"\[(F\d+)\]", content).group(1)
+        return {
+            "afirmaciones": [{"texto": "Parte resumida.", "citas": [first]}],
+            "no_encontrado": [],
+        }
+
+    ai.llm.reply = reply
+    resp = client.post(f"/w/{ws}/habilidades/resumen", data={"document_id": doc_id})
+    pending = follow(client, resp)
+    assert "En cola" in pending and ("summary", "pending") in runs(app, ws)
+    assert run_worker(app) == 1
+    html = client.get(resp.headers["Location"]).get_data(as_text=True)
+    assert "El manual reparte los procedimientos por equipos." in html
+    assert "Sin respaldo" in html and "anexo inventado" in html
+    assert re.search(r"leído entero en \d+ partes", html)
+    parts = len(ai.llm.calls) - 1
+    assert parts >= 2  # one call per part plus the combining call
+    assert runs(app, ws)[-1] == ("summary", "ok")
+
+
+def test_long_document_glossary_includes_terms_from_the_last_part(app, client, ai):
+    ws, doc_id = setup_long(app, client)
+
+    def reply(messages):
+        if "ZAFIRO" in messages[-1]["content"]:
+            return {
+                "terminos": [
+                    {
+                        "termino": "ZAFIRO",
+                        "definicion": "Sistema de archivo histórico.",
+                        "cita": "ZAFIRO es el código del sistema de archivo histórico.",
+                    }
+                ]
+            }
+        return {"terminos": []}
+
+    ai.llm.reply = reply
+    resp = client.post(f"/w/{ws}/habilidades/glosario", data={"document_id": doc_id})
+    assert resp.status_code == 302
+    run_worker(app)
+    html = client.get(resp.headers["Location"]).get_data(as_text=True)
+    assert "ZAFIRO" in html and "Sistema de archivo histórico." in html

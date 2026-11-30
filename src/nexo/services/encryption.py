@@ -72,27 +72,59 @@ def _encrypt_workspace(ws_dir: Path, master: bytes) -> int:
     return count
 
 
+def _encrypt_global(settings: Settings, master: bytes) -> None:
+    db = settings.global_db_path
+    target = db.with_name(f"{db.name}.cifrando")
+    target.unlink(missing_ok=True)
+    dbmod.export_with_key(db, None, target, keyring.global_db_raw_key(master))
+    for suffix in ("-wal", "-shm"):
+        db.with_name(f"{db.name}{suffix}").unlink(missing_ok=True)
+    target.replace(db)
+    keyring.mark_global_encrypted(settings)
+
+
+def _finish_global(session: Session, settings: Settings, master: bytes) -> None:
+    """Encrypt the global database last: the session's connections must be closed."""
+    bind = session.get_bind()
+    session.close()
+    bind.dispose()  # type: ignore[union-attr]
+    _encrypt_global(settings, master)
+
+
 def enable(session: Session, settings: Settings, username: str, password: str) -> EnableReport:
-    if keyring.enabled(settings):
+    """Encrypt the workspaces, the originals and the global database (ADR 0017, 0018).
+    On an installation encrypted before ADR 0018 it only encrypts the global database
+    (the returned report then has no new recovery key). Closes `session`."""
+    if keyring.global_encrypted(settings):
         raise EncryptionError("El cifrado ya está activado.")
     if worker_alive(settings):
         raise EncryptionError("Detén NEXO (`nexo serve`) antes de activar el cifrado.")
     user = verify_password(session, username, password)
     if user is None:
         raise EncryptionError("Usuario o contraseña incorrectos.")
+    if keyring.enabled(settings):  # only the global database is still plain
+        master = keyring.master_from_password(settings, user.username, password)
+        if master is None:
+            raise EncryptionError("Tu usuario no tiene acceso a los datos cifrados.")
+        audit.record(session, "encryption_enable", user_id=user.id, scope="global")
+        session.commit()
+        _finish_global(session, settings, master)
+        keyring.store_unlocked(settings, master)
+        return EnableReport(recovery_key="", plain_leftovers=plain_leftovers(settings))
     master, recovery = keyring.create(settings, user.username, password)
     report = EnableReport(recovery_key=recovery)
     try:
         for ws_dir in _workspace_dirs(settings):
             report.files += _encrypt_workspace(ws_dir, master)
             report.workspaces += 1
+        keyring.store_unlocked(settings, master)
+        audit.record(session, "encryption_enable", user_id=user.id)
+        session.commit()
+        _finish_global(session, settings, master)
     except BaseException:
         log.exception("encryption failed; keyring kept so encrypted data stays readable")
         raise
-    keyring.store_unlocked(settings, master)
     report.plain_leftovers = plain_leftovers(settings)
-    audit.record(session, "encryption_enable", user_id=user.id)
-    session.commit()
     return report
 
 
@@ -115,6 +147,21 @@ def recover(
     master = keyring.master_from_recovery(settings, recovery_key)
     if master is None:
         raise EncryptionError("La clave de recuperación no es correcta.")
+    was_locked = keyring.is_locked(settings)
+    keyring.store_unlocked(settings, master)  # the users table may be encrypted
+    try:
+        _reset_password(session, settings, master, username, new_password)
+    finally:
+        if was_locked:
+            bind = session.get_bind()
+            session.close()
+            bind.dispose()  # type: ignore[union-attr]
+            keyring.lock(settings)
+
+
+def _reset_password(
+    session: Session, settings: Settings, master: bytes, username: str, new_password: str
+) -> None:
     user = session.scalar(select(User).where(User.username == username.strip()))
     if user is None:
         raise EncryptionError("No existe ese usuario.")

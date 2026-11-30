@@ -51,7 +51,7 @@ sale del equipo.
 | **Habilidades** | Funciones con entradas validadas y registro de ejecución: matriz RACI (CSV), exportación a Markdown, resumen, glosario y cambios entre versiones con IA, diagramas SVG. |
 | **Carpetas sincronizadas** | Importan los ficheros de una carpeta local y sus cambios como versiones nuevas; nunca borran nada. |
 | **Copias y exportaciones** | Copias completas cifradas (`.nexobak`) y exportación de un espacio a un archivo `.nexo` cifrado con una frase, importable desde la web. |
-| **Cifrado en reposo** | Bases de espacio con SQLCipher y originales con AES-256-GCM; se desbloquea al iniciar sesión y se bloquea al cerrarla. |
+| **Cifrado en reposo** | Base global y bases de espacio con SQLCipher, originales con AES-256-GCM; se desbloquea al iniciar sesión y se bloquea al cerrarla. |
 | **Interfaz** | Web local en español (Flask + HTMX + Alpine), modo claro y oscuro, sin recursos externos y con CSP estricta. |
 
 ---
@@ -169,15 +169,18 @@ flowchart TB
   tabla `vec0` con borrado por *trigger* en la misma transacción; fusión RRF (`k = 60`).
 - **IA** (ADR 0007): adaptador OpenAI-compatible con `httpx`, solo a direcciones de
   loopback, sin proxies del entorno, salida JSON con esquema estricto y sin razonamiento.
-- **Cifrado** (ADR 0017): la clave de datos desbloqueada está en un fichero 0600 en memoria;
-  de ella se derivan la clave SQLCipher y la de originales de cada espacio.
+- **Cifrado** (ADR 0017 y 0018): la clave de datos desbloqueada está en un fichero 0600 en
+  memoria. De ella se derivan la clave SQLCipher de la base global y de cada espacio, y la de
+  los originales. Con NEXO bloqueado, el inicio de sesión comprueba la contraseña contra el
+  llavero y lo desbloquea.
 
 **Qué se guarda y dónde** (`NEXO_DATA_DIR`, por defecto `~/.local/share/nexo`, `chmod 700`):
 
 | Ruta | Contenido |
 | --- | --- |
-| `nexo.db` | Base global: usuarios, espacios, áreas, auditoría (sin contenido documental) |
+| `nexo.db` | Base global: usuarios, espacios, áreas, auditoría (cifrada; sin contenido documental) |
 | `keyring.json` | Clave de datos envuelta con cada contraseña y con la clave de recuperación |
+| `login-attempts.json` | Intentos fallidos mientras NEXO está bloqueado (sin contraseñas; pasan a la auditoría al desbloquear) |
 | `workspaces/<uuid>/workspace.db` | Documentos, fragmentos, índices, conocimiento, conversaciones, notas (cifrada) |
 | `workspaces/<uuid>/files/<aa>/<sha256>` | Originales, nombrados por su hash (cifrados) |
 | `backups/nexo-backup-*.nexobak` | Copias completas cifradas |
@@ -206,8 +209,8 @@ Son reglas aplicadas **en código**, no en los prompts:
 7. **Ficheros hostiles contenidos.** Validación por contenido, sin macros, límites de
    descompresión, `defusedxml`, adjuntos sin abrir y análisis en bubblewrap sin red, sin
    acceso a los datos y con límites de memoria, CPU y tiempo.
-8. **Cifrado en reposo.** Bases de espacio con SQLCipher, originales, copias y exportaciones
-   cifrados; la clave solo existe en claro en memoria mientras NEXO está desbloqueado.
+8. **Cifrado en reposo.** Base global, bases de espacio, originales, copias y exportaciones
+   cifrados. La clave solo existe en claro en memoria mientras NEXO está desbloqueado.
 9. **Web endurecida.** CSP sin `unsafe-inline` ni `eval`, CSRF, sesión `SameSite=Strict`,
    Argon2id, bloqueo tras 5 intentos fallidos y cierre de sesión por inactividad (2 h).
 10. **Logs sin contenido.** Ni texto de documentos, ni nombres de fichero, ni rutas completas.
@@ -227,6 +230,9 @@ LM Studio en Windows. No hay proveedores en la nube ni relevos hacia ellos.
 | --- | --- | --- | --- |
 | Chat (asistente, extracción, guías, habilidades) | `qwen3.5-4b` | LM Studio, local | Sin razonamiento, contexto 8 k, salida JSON con esquema |
 | *Embeddings* | `text-embedding-bge-m3` (multilingüe, 1 024 dim.) | LM Studio, local | El modelo y su dimensión quedan registrados en cada espacio |
+
+Comparativa de los modelos probados (`nomic-embed-text-v1.5`, `Qwen3-Embedding-0.6B`,
+`qwen/qwen3-4b-2507`…) y sus resultados en [`docs/MODELOS.md`](docs/MODELOS.md).
 
 **Qué pasa cuando algo falla** (los «relevos» de NEXO son siempre hacia menos IA, nunca hacia
 fuera):
@@ -271,7 +277,7 @@ python3 -c "import secrets; print(secrets.token_hex(32))"   # pégala en NEXO_SE
 #    Desarrollo: NEXO_DATA_DIR=./var/dev (solo datos sintéticos)
 #    Uso real:   NEXO_DATA_DIR=~/.local/share/nexo
 
-# 3. Bases de datos y usuario
+# 3. Bases de datos y usuario (crea también el espacio «Conocimiento personal»)
 uv run nexo db upgrade
 uv run nexo user create
 
@@ -322,7 +328,7 @@ hacer una copia diaria: `uv run nexo service install --enable` (servicio systemd
 | `uv run nexo serve` | Web + worker (uso normal) |
 | `uv run nexo web` / `uv run nexo worker` | Cada proceso por separado (depuración) |
 | `uv run nexo db upgrade` | Crea o migra la base global y todos los espacios (con copia previa) |
-| `uv run nexo user create` | Crea un usuario local (`--allow-weak-password` admite menos de 12 caracteres y queda auditado) |
+| `uv run nexo user create` | Crea un usuario local con su espacio «Conocimiento personal» (`--allow-weak-password` admite menos de 12 caracteres y queda auditado) |
 | `uv run nexo encryption enable` · `status` · `add-user` · `recover` | Cifrado en reposo y gestión de acceso |
 | `uv run nexo unlock` · `lock` | Desbloquear o bloquear los datos cifrados |
 | `uv run nexo backup create` · `list` · `verify F` · `restore F --data-dir DIR [--recovery]` | Copias cifradas (con NEXO en marcha) |
@@ -363,7 +369,7 @@ nexo-kit/
 ├── spikes/                         Pruebas de concepto (sqlite-vec, embeddings, SQLCipher)
 ├── docs/
 │   ├── REQUISITOS.md, ARCHITECTURE.md, ENTORNO.md, RENDIMIENTO.md
-│   └── adr/                        Decisiones de arquitectura 0001–0017
+│   └── adr/                        Decisiones de arquitectura 0001–0018
 ├── ROADMAP.md, CHANGELOG.md, SECURITY.md, CLAUDE.md
 ├── pyproject.toml, uv.lock, .env.example
 └── var/                            Datos de desarrollo (no se sube a git)
@@ -406,13 +412,14 @@ Otros ficheros:
 ## 11. Tests
 
 ```bash
-uv run pytest                       # 276 pruebas por defecto (sin LM Studio)
+uv run pytest                       # 288 pruebas por defecto (sin LM Studio)
 uv run pytest -m llm                # 9 pruebas con los modelos reales de LM Studio
 uv run pytest -m perf -s            # mediciones de rendimiento
 uv run ruff check src tests         # lint
 uv run ruff format src tests        # formato
 uv run python tests/rag_eval/run_eval.py        # evaluación del asistente → REPORT.md
 uv run python tests/rag_eval/knowledge_eval.py  # evaluación de la extracción → KNOWLEDGE_REPORT.md
+uv run python tests/rag_eval/calibrate.py       # calibración de la recuperación → CALIBRATION.md
 ```
 
 | Grupo | Qué cubre |
@@ -425,8 +432,10 @@ uv run python tests/rag_eval/knowledge_eval.py  # evaluación de la extracción 
 | `perf/` | Búsqueda sobre 1 000 y 10 000 fragmentos, indexación con y sin aislamiento, copia cifrada |
 
 Las pruebas usan **solo documentos sintéticos** y proveedores de IA simulados; los
-resultados medidos están en [`docs/RENDIMIENTO.md`](docs/RENDIMIENTO.md) y
-[`tests/rag_eval/REPORT.md`](tests/rag_eval/REPORT.md).
+resultados medidos están en [`docs/RENDIMIENTO.md`](docs/RENDIMIENTO.md),
+[`tests/rag_eval/REPORT.md`](tests/rag_eval/REPORT.md),
+[`tests/rag_eval/CALIBRATION.md`](tests/rag_eval/CALIBRATION.md) y
+[`tests/rag_eval/KNOWLEDGE_REPORT.md`](tests/rag_eval/KNOWLEDGE_REPORT.md).
 
 ---
 
@@ -443,22 +452,24 @@ resultados medidos están en [`docs/RENDIMIENTO.md`](docs/RENDIMIENTO.md) y
 | 6 | Habilidades, diagramas, procesamiento incremental, análisis aislado | ✅ |
 | 7 | Formatos Office/CSV/JSON/EML, OCR, carpetas sincronizadas, copias, rendimiento, systemd | ✅ |
 | 8 | Cifrado en reposo, copias y exportaciones cifradas, importación web | ✅ |
+| 9 | Base global cifrada, espacio por defecto, evaluación ampliada, extracción, contradicciones, documentos largos, diferencias por palabras | ✅ (pendiente de revisión) |
 
 Criterios de aceptación y su verificación en [`ROADMAP.md`](ROADMAP.md); cambios en
 [`CHANGELOG.md`](CHANGELOG.md).
 
 **Limitaciones conocidas**
 
-- El **cifrado es tan fuerte como la contraseña de acceso**; la base global (usuarios,
-  nombres de espacios, auditoría) no se cifra. Sin contraseña ni clave de recuperación, los
-  datos son irrecuperables.
+- El **cifrado es tan fuerte como la contraseña de acceso**. Sin contraseña ni clave de
+  recuperación, los datos son irrecuperables. `keyring.json` deja ver los nombres de usuario.
 - La copia diaria programada no se hace mientras NEXO está bloqueado (tras reiniciar, hasta
   iniciar sesión o ejecutar `nexo unlock`).
 - El asistente responde cada pregunta por separado (no usa el historial de la conversación).
-- Con un modelo de 4 B y una GTX 1050, una respuesta tarda 10–30 s; la extracción de
-  conocimiento es conservadora y todo pasa por revisión.
-- El resumen y el glosario usan los primeros fragmentos del documento; el resumen de cambios
-  solo ve los apartados modificados.
+- Con un modelo de 4 B y una GTX 1050, una respuesta tarda 10–30 s (mediana 14 s). En la
+  evaluación sintética (84 preguntas) acierta el 92 % y no inventa en ninguna de las 13 sin
+  respuesta. La extracción encuentra 16 de 22 hechos de referencia: todo pasa por revisión.
+- El resumen y el glosario leen el documento entero por partes (en segundo plano si es
+  largo) hasta unos 100 000 caracteres; si es más largo, el resultado lo indica. El resumen
+  de cambios solo ve los apartados modificados.
 - Formatos Office modernos sin macros; no hay `.doc`/`.xls`/`.ppt` antiguos. Adjuntos de
   correo listados, no analizados. OCR de hasta 50 páginas por documento.
 - Las carpetas se sincronizan a petición (no en tiempo real); conectores en la nube solo como

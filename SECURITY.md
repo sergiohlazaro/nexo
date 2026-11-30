@@ -215,15 +215,18 @@ no que el fragmento respalde semánticamente la frase (riesgo residual 5).
 | Fichero de clave desbloqueada en un `/dev/shm` compartido | Directorio propio 0700, se rechaza si es un enlace o de otro usuario; fichero 0600; se borra al cerrar sesión, con `nexo lock` o al reiniciar |
 | Pérdida de la contraseña | Clave de recuperación de 128 bits mostrada una vez (`nexo encryption recover`) |
 | Copias en claro de antes del cifrado | `encryption enable` las lista y ofrece borrarlas |
+| Copia de `nexo.db` (usuarios, nombres de clientes, auditoría) | Base global cifrada con SQLCipher (ADR 0018). Con NEXO bloqueado, el inicio de sesión comprueba la contraseña con el llavero; los intentos fallidos se cuentan en `login-attempts.json` (sin contraseñas) y pasan a la auditoría al desbloquear |
 
 ## 6. Riesgos residuales aceptados (MVP)
 
 1. Parser nativo de PDF aislado con bubblewrap (Fase 6); queda el riesgo de un fallo del
    núcleo o de `bwrap`, y en modo `auto` sin `bwrap` se analiza sin aislar (con aviso).
 2. API de LM Studio sin autenticación en loopback, accesible a otros procesos locales.
-3. Cifrado en reposo (ADR 0017, Fase 8) tan fuerte como la contraseña de acceso; la base
-   global no se cifra; mientras NEXO está desbloqueado la clave está en un fichero en
-   memoria legible por otros procesos del mismo usuario.
+3. El cifrado en reposo (ADR 0017 y 0018, Fases 8 y 9) es tan fuerte como la contraseña de
+   acceso. Quedan en claro `keyring.json` (incluye los nombres de usuario) y
+   `login-attempts.json` (*hashes* de usuario y horas de los intentos). Mientras NEXO está
+   desbloqueado, la clave está en un fichero en memoria que pueden leer otros procesos del
+   mismo usuario.
 4. El borrado no es forense.
 5. La validación de citas comprueba existencia y autorización, no implicación semántica.
 6. **Contraseña corta por decisión del propietario** (27-11-2026): `nexo user create

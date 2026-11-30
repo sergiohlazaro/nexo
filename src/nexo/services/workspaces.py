@@ -86,6 +86,18 @@ def create(
     return workspace
 
 
+DEFAULT_NAME = "Conocimiento personal"
+DEFAULT_DESCRIPTION = (
+    "Tu espacio propio: apuntes, procedimientos y documentación que no son de ningún "
+    "cliente. Crea un espacio aparte para cada cliente."
+)
+
+
+def create_default(session: Session, store: WorkspaceStore, user_id: int) -> Workspace:
+    """The workspace every new user starts with."""
+    return create(session, store, user_id, DEFAULT_NAME, DEFAULT_DESCRIPTION)
+
+
 def update(
     session: Session, workspace: Workspace, name: str, description: str, area_name: str
 ) -> None:

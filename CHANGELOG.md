@@ -5,6 +5,38 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### Fase 9 — 29/30-11-2026 — Base global cifrada, instancia limpia y calidad de la IA
+
+#### Añadido
+
+- La base global (`nexo.db`: usuarios, espacios, auditoría) se cifra con SQLCipher (ADR 0018).
+  En instalaciones ya cifradas, `nexo encryption enable` cifra solo la base global.
+- Inicio de sesión con NEXO bloqueado: comprueba la contraseña contra el llavero y
+  desbloquea; intentos fallidos limitados en `login-attempts.json` y pasados a la auditoría.
+- Espacio «Conocimiento personal» por defecto para cada usuario nuevo.
+- Resumen y glosario de documentos largos: leen el documento por partes (hasta 12 ventanas)
+  y, si es largo, se ejecutan en segundo plano con progreso en la página.
+- Comparación de versiones palabra a palabra dentro de los párrafos editados; el resumen de
+  cambios con IA recibe esas marcas.
+- Evaluación ampliada: 23 documentos y 84 preguntas; `tests/rag_eval/calibrate.py`; opciones
+  de configuración en `run_eval.py` y de modelo y prompt en `knowledge_eval.py`.
+- `docs/MODELOS.md`: resumen de los modelos probados y sus resultados.
+
+#### Cambiado
+
+- Prompt de extracción v2 (apartado como sujeto implícito, tabla de verbos, ejemplos): 16/22
+  hechos de referencia frente a 12/22, sin aprobaciones dudosas. Se probó
+  `qwen/qwen3-4b-2507`: mismo resultado y 2,6 veces más lento; se mantiene `qwen3.5-4b`.
+- Detección de contradicciones: ignora aprobaciones acumulativas, fuentes que nombran a ambos
+  sujetos y delegación jerárquica (`pertenece_a`, `depende_de`).
+- La recuperación se calibró y conserva sus valores (0,70 / 8 fragmentos / 3 por documento).
+
+#### Eliminado
+
+- Página «Datos bloqueados» (`/desbloquear` redirige al inicio de sesión).
+- Datos de desarrollo: copias `workspace.db.pre-*`, `var/dev-antes-de-cifrar` y el espacio
+  sintético «Cliente Tamarisco».
+
 ### Fase 8 — 29-11-2026 — Cifrado en reposo e importación web
 
 #### Añadido

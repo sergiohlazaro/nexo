@@ -32,6 +32,7 @@ memoria temporal** para que el worker y la copia diaria funcionen.
   fichero temporal 0600 solo mientras se analizan o se descargan.
 - La base global **no** se cifra: hace falta para iniciar sesión antes de desbloquear. Solo
   contiene usuarios, nombres de espacios y la auditoría, sin contenido documental.
+  *Cambiado por el ADR 0018 (29-11-2026): la base global también se cifra.*
 
 **Desbloqueo**
 

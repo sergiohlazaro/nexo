@@ -13,7 +13,6 @@ from flask_wtf import CSRFProtect
 
 from nexo import __version__  # noqa: F401 - re-exported for templates and tests
 from nexo.config import ConfigError, Settings, ensure_data_dirs, load_settings
-from nexo.storage import migrations
 from nexo.storage.stores import GlobalStore, WorkspaceStore
 
 _WEB = Path(__file__).resolve().parent / "web"
@@ -43,12 +42,14 @@ def open_stores(settings: Settings, migrate_global: bool = True) -> NexoContext:
     an existing outdated one requires `nexo db upgrade` (no implicit migrations)."""
     ensure_data_dirs(settings)
     global_store = GlobalStore(settings)
-    if migrations.current_revision(settings.global_db_path) is None:
+    if not global_store.readable:
+        pass  # encrypted and locked: checked at unlock time (`check_global`)
+    elif global_store.revision() is None:
         if not migrate_global:
             raise ConfigError("No existe la base global. Ejecuta `nexo db upgrade`.")
         global_store.upgrade()
-    elif not global_store.is_current():
-        raise ConfigError("La base global necesita migrarse: ejecuta `nexo db upgrade`.")
+    else:
+        check_global(global_store)
     ctx = NexoContext(settings, global_store, WorkspaceStore(settings))
     if settings.llm_embedding_model or settings.llm_chat_model:
         from nexo.ai.openai_compat import OpenAICompatProvider
@@ -58,6 +59,11 @@ def open_stores(settings: Settings, migrate_global: bool = True) -> NexoContext:
         ctx.embedder = client if settings.llm_embedding_model else None
         ctx.llm = client if settings.llm_chat_model else None
     return ctx
+
+
+def check_global(global_store: GlobalStore) -> None:
+    if not global_store.is_current():
+        raise ConfigError("La base global necesita migrarse: ejecuta `nexo db upgrade`.")
 
 
 def create_app(settings: Settings | None = None) -> Flask:

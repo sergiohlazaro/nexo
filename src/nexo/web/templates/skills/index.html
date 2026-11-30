@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "components.html" import icon, page_header, csrf %}
 {% block title %}Habilidades · {{ current_ws.name }}{% endblock %}
-{% set statuses = {'ok': ('Correcta', 'success'), 'error': ('Error', 'danger'), 'ai_unavailable': ('IA no disponible', 'warning')} %}
+{% set statuses = {'ok': ('Correcta', 'success'), 'error': ('Error', 'danger'), 'ai_unavailable': ('IA no disponible', 'warning'), 'pending': ('En cola', 'info'), 'running': ('En curso', 'info')} %}
 {% block content %}
 {{ page_header('Habilidades', 'Capacidades acotadas: entradas validadas, salida revisable y registro de cada ejecución. Nunca ejecutan órdenes de los documentos.') }}
 

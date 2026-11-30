@@ -4,7 +4,7 @@ Usage (LM Studio running; models are loaded on demand with a TTL):
     uv run python tests/rag_eval/run_eval.py [--embedding-model ID] [--chat-model ID]
 
 Writes tests/rag_eval/REPORT.md. Metrics (defined, not arbitrary percentages):
-- retrieval@8: the expected document is among the 8 fragments given to the model.
+- retrieval@k: the expected document is among the k fragments given to the model.
 - answer: every expected key phrase appears in the validated statements.
 - citations: the answer cites the expected document (other cited documents are counted
   apart: every citation is already guaranteed to point to a retrieved fragment).
@@ -25,7 +25,7 @@ from pathlib import Path
 from nexo import open_stores
 from nexo.config import Settings
 from nexo.jobs.worker import Worker
-from nexo.rag import orchestrator
+from nexo.rag import context, orchestrator
 from nexo.search import hybrid, semantic
 from nexo.services import auth, documents, workspaces
 
@@ -42,7 +42,16 @@ def main() -> None:
     parser.add_argument("--base-url", default="http://localhost:1234/v1")
     parser.add_argument("--chat-model", default="qwen3.5-4b")
     parser.add_argument("--embedding-model", default="text-embedding-bge-m3")
+    parser.add_argument("--max-distance", type=float, default=hybrid.MAX_DISTANCE)
+    parser.add_argument("--fragments", type=int, default=context.MAX_FRAGMENTS)
+    parser.add_argument("--per-document", type=int, default=context.MAX_PER_DOCUMENT)
+    parser.add_argument("--max-chars", type=int, default=context.MAX_CHARS)
+    parser.add_argument("--report", default="REPORT.md")
     args = parser.parse_args()
+    hybrid.MAX_DISTANCE = args.max_distance
+    context.MAX_FRAGMENTS = args.fragments
+    context.MAX_PER_DOCUMENT = args.per_document
+    context.MAX_CHARS = args.max_chars
     questions = json.loads((HERE / "questions.json").read_text())
 
     with tempfile.TemporaryDirectory(prefix="nexo-eval-") as tmp:
@@ -69,7 +78,7 @@ def main() -> None:
                 documents.upload(handle, settings, path.name, fh)
         worker = Worker(settings, ctx.global_store, ctx.workspace_store, embedder=ctx.embedder)
         t0 = time.perf_counter()
-        for _ in range(20):
+        for _ in range(40):
             if worker.run_once() == 0:
                 break
         index_s = time.perf_counter() - t0
@@ -82,9 +91,9 @@ def main() -> None:
                     session,
                     q["question"],
                     ctx.embedder,
-                    limit=8,
+                    limit=context.MAX_FRAGMENTS,
                     any_term=True,
-                    max_per_document=3,
+                    max_per_document=context.MAX_PER_DOCUMENT,
                 )
                 titles = [h.title for h in retrieved.hits]
                 start = time.perf_counter()
@@ -127,6 +136,8 @@ def main() -> None:
         "# Evaluación RAG",
         "",
         f"Modelos: chat `{args.chat_model}` · embeddings `{args.embedding_model}`. "
+        f"Recuperación: umbral semántico {hybrid.MAX_DISTANCE:.2f}, "
+        f"{context.MAX_FRAGMENTS} fragmentos, máximo {context.MAX_PER_DOCUMENT} por documento. "
         f"Corpus: {len(list((HERE / 'corpus').glob('*.md')))} documentos sintéticos, "
         f"{vectors} fragmentos con vector, indexados en {index_s:.0f} s. "
         f"Preguntas: {len(rows)} ({len(answerable)} con respuesta documentada, "
@@ -134,7 +145,7 @@ def main() -> None:
         "",
         "| Métrica | Resultado |",
         "|---|---|",
-        f"| Recuperación@8 (documento esperado en el contexto) | "
+        f"| Recuperación@{context.MAX_FRAGMENTS} (documento esperado en el contexto) | "
         f"{pct(sum(r['retrieval'] for r in answerable), len(answerable))} |",
         f"| Respuesta correcta (frases clave presentes) | "
         f"{pct(sum(r['answer'] for r in answerable), len(answerable))} |",
@@ -172,7 +183,7 @@ def main() -> None:
         "Generado por `tests/rag_eval/run_eval.py`. Solo contiene preguntas y métricas; "
         "los documentos del corpus son inventados.",
     ]
-    (HERE / "REPORT.md").write_text("\n".join(lines) + "\n")
+    (HERE / args.report).write_text("\n".join(lines) + "\n")
     print("\n".join(lines[6:14]))
 
 

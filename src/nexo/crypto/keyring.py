@@ -223,6 +223,35 @@ def require_master(settings: Settings) -> bytes:
     return master
 
 
+def global_encrypted(settings: Settings) -> bool:
+    """The global database is encrypted too (ADR 0018). False for keyrings created
+    before that, until `nexo encryption enable` converts it."""
+    if not enabled(settings):
+        return False
+    try:
+        return bool(load(settings).get("global_db"))
+    except (KeyringError, ValueError):
+        return False
+
+
+def mark_global_encrypted(settings: Settings) -> None:
+    data = load(settings)
+    data["global_db"] = True
+    _save(settings, data)
+
+
+def global_db_raw_key(master: bytes) -> str:
+    return f"x'{p.subkey(master, 'nexo/global-db').hex()}'"
+
+
+def global_db_key(settings: Settings) -> str | None:
+    """`PRAGMA key` for the global database: None while it is plain; raises LockedError
+    when it is encrypted and NEXO is locked, so no connection opens."""
+    if not global_encrypted(settings):
+        return None
+    return global_db_raw_key(require_master(settings))
+
+
 def workspace_db_key(master: bytes, ws_uuid: str) -> str:
     """Value for `PRAGMA key` (raw key, no SQLCipher KDF)."""
     return f"x'{p.subkey(master, f'nexo/workspace-db/{ws_uuid}').hex()}'"

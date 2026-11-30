@@ -4,7 +4,7 @@ A backup (`nexo-backup-*.nexobak`) is a small tar with two members:
 - `keyring.json`: the installation's keyring (data key wrapped with each user's password
   and the recovery key), so a backup can be restored on a new machine;
 - `datos.enc`: an AES-256-GCM stream (key derived from the data key) of a tar.gz with a
-  manifest of SHA-256 hashes, the global database, every workspace database (still
+  manifest of SHA-256 hashes, the global database and every workspace database (still
   SQLCipher-encrypted) and the originals (still encrypted).
 Backups require encryption to be enabled and NEXO to be unlocked; they can be taken while
 NEXO runs (SQLite online backup API).
@@ -91,7 +91,8 @@ def create(settings: Settings, keep: int = DEFAULT_KEEP, dest_dir: Path | None =
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-%f")
     with tempfile.TemporaryDirectory(dir=settings.tmp_dir, prefix="backup-") as staging:
         stage = Path(staging)
-        global_snap = db.snapshot(settings.global_db_path, stage / "nexo.db")
+        gkey = keyring.global_db_raw_key(master) if keyring.global_encrypted(settings) else None
+        global_snap = db.snapshot(settings.global_db_path, stage / "nexo.db", gkey)
         entries: list[archive.Entry] = [("nexo.db", global_snap)]
         workspaces = []
         for ws_dir in _workspace_dirs(settings):
@@ -111,7 +112,7 @@ def create(settings: Settings, keep: int = DEFAULT_KEEP, dest_dir: Path | None =
             "version": 2,
             "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "nexo_version": __version__,
-            "global_revision": migrations.current_revision(global_snap),
+            "global_revision": migrations.current_revision(global_snap, gkey),
             "workspaces": workspaces,
         }
         inner = archive.write(

@@ -6,7 +6,11 @@ from dataclasses import dataclass, field
 
 from nexo.search.lexical import SearchHit
 
+# Checked with tests/rag_eval (CALIBRATION.md and REPORT.md, 29-11-2026): 6 fragments
+# kept the expected document in the context but answered fewer questions correctly
+# (87-89 % vs 92 %) at the same latency, so the original values stay.
 MAX_FRAGMENTS = 8
+MAX_PER_DOCUMENT = 3
 MAX_CHARS = 12_000  # ~3 000 tokens: fits an 8 k context with prompt and answer
 
 
@@ -30,7 +34,8 @@ def _sanitize(text: str) -> str:
     return text.replace("<<<", "«««").replace(">>>", "»»»")
 
 
-def build(hits: list[SearchHit], max_fragments: int = MAX_FRAGMENTS) -> Context:
+def build(hits: list[SearchHit], max_fragments: int | None = None) -> Context:
+    max_fragments = max_fragments or MAX_FRAGMENTS
     context = Context()
     blocks: list[str] = []
     used = 0

@@ -97,7 +97,7 @@ def answer(
         embedder,
         limit=context.MAX_FRAGMENTS,
         any_term=True,
-        max_per_document=3,
+        max_per_document=context.MAX_PER_DOCUMENT,
         extra_chunk_ids=knowledge.structured_chunk_ids(session, question),
     )
     if not retrieved.hits:

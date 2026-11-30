@@ -106,3 +106,34 @@ def test_global_search_refuses_workspaces_of_other_users(app, client):
     login(other, "berta")
     resp = other.get(f"/buscar-global?q=algo&espacio={ws_a}")
     assert resp.status_code == 404
+
+
+def test_edited_paragraphs_show_word_level_changes(app, client):
+    from nexo.services.compare import word_diff
+
+    assert word_diff("Se concede en dos días.", "Se concede en tres días.") == [
+        ("=", "Se concede en "),
+        ("-", "dos"),
+        ("+", "tres"),
+        ("=", " días."),
+    ]
+    text = (
+        "# Norma\n\n## Plazos\n\nEl acceso se concede en {} dias laborables desde la aprobacion.\n"
+    )
+    old, new = text.format("dos").encode(), text.format("tres").encode()
+    ws = create_workspace(client)
+    upload(client, ws, "norma.md", old)
+    run_worker(app)
+    with app.extensions["nexo"].workspace_store.open(ws).session() as s:
+        doc_id = s.scalar(select(DocumentVersion.document_id))
+    client.post(
+        f"/w/{ws}/documentos/{doc_id}/version",
+        data={"file": (io.BytesIO(new), "norma_v2.md")},
+        content_type="multipart/form-data",
+    )
+    run_worker(app)
+    a, b = versions(app, ws)
+    html = client.get(f"/w/{ws}/documentos/comparar?a={a}&b={b}").get_data(as_text=True)
+    assert "diff__line--edit" in html
+    assert '<del class="diff__word diff__word--del">dos</del>' in html
+    assert '<ins class="diff__word diff__word--add">tres</ins>' in html

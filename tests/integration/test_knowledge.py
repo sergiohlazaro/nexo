@@ -424,3 +424,92 @@ def test_assistant_context_includes_evidence_of_verified_facts(app, client, ai):
     # The question shares no words with the fragment except the entity's name.
     client.post(f"/w/{ws}/asistente/preguntar", data={"question": "¿Qué sabes de Marta Ibáñez?"})
     assert "Directora de Seguridad" in captured["context"]
+
+
+def _approval(subject: str, quote: str) -> dict:
+    return {
+        "sujeto": subject,
+        "tipo_sujeto": "equipo",
+        "relacion": "aprueba",
+        "objeto": "excepciones de seguridad",
+        "tipo_objeto": "procedimiento",
+        "cita": quote,
+    }
+
+
+def _conflicts(app, ws) -> int:
+    with handle(app, ws).session() as s:
+        return len(s.scalars(select(Conflict)).all())
+
+
+def test_cumulative_approvals_are_not_contradictions(app, client, ai, monkeypatch):
+    also = (
+        "# Norma sintética de riesgos\n\n## Aprobación\n\n"
+        "Las excepciones de seguridad también las aprueba la Oficina de Riesgos.\n"
+    ).encode()
+    quote = "Las excepciones de seguridad también las aprueba la Oficina de Riesgos"
+    monkeypatch.setitem(FACTS, "también las aprueba", [_approval("Oficina de Riesgos", quote)])
+    ws = setup(app, client, ai, ("politica.md", POLICY), ("norma.md", also))
+    extract(client, ws, doc_id(app, ws, "politica.md"))
+    extract(client, ws, doc_id(app, ws, "norma.md"))
+    run_worker(app)
+    assert _conflicts(app, ws) == 0
+
+
+def test_a_source_naming_both_approvers_is_not_a_contradiction(app, client, ai, monkeypatch):
+    both = (
+        "# Norma sintética de riesgos\n\n## Aprobación\n\n"
+        "Las excepciones de seguridad las aprueba la Oficina de Riesgos tras el informe "
+        "del Comité de Riesgos Tecnológicos.\n"
+    ).encode()
+    quote = "Las excepciones de seguridad las aprueba la Oficina de Riesgos tras el informe"
+    monkeypatch.setitem(FACTS, "tras el informe", [_approval("Oficina de Riesgos", quote)])
+    ws = setup(app, client, ai, ("politica.md", POLICY), ("norma.md", both))
+    extract(client, ws, doc_id(app, ws, "politica.md"))
+    extract(client, ws, doc_id(app, ws, "norma.md"))
+    run_worker(app)
+    assert _conflicts(app, ws) == 0
+
+
+def test_approval_by_a_unit_of_the_other_is_delegation(app, client, ai, monkeypatch):
+    org = (
+        "# Organigrama sintético\n\n## Estructura\n\n"
+        "La Oficina de Riesgos pertenece al Comité de Riesgos Tecnológicos.\n"
+    ).encode()
+    monkeypatch.setitem(
+        FACTS,
+        "pertenece al Comité",
+        [
+            {
+                "sujeto": "Oficina de Riesgos",
+                "tipo_sujeto": "equipo",
+                "relacion": "pertenece_a",
+                "objeto": "Comité de Riesgos Tecnológicos",
+                "tipo_objeto": "equipo",
+                "cita": "La Oficina de Riesgos pertenece al Comité de Riesgos Tecnológicos",
+            }
+        ],
+    )
+    ws = setup(
+        app, client, ai, ("organigrama.md", org), ("politica.md", POLICY), ("norma.md", OTHER)
+    )
+    for name in ("organigrama.md", "politica.md", "norma.md"):
+        extract(client, ws, doc_id(app, ws, name))
+        run_worker(app)
+    assert _conflicts(app, ws) == 0
+
+
+def test_the_section_heading_can_name_the_subject():
+    text = "Ejecuta las pruebas técnicas y gestiona la herramienta QUILLBERRY."
+    fact = {
+        "sujeto": "Seguridad de Aplicaciones",
+        "tipo_sujeto": "equipo",
+        "relacion": "gestiona",
+        "objeto": "QUILLBERRY",
+        "tipo_objeto": "herramienta",
+        "cita": "gestiona la herramienta QUILLBERRY",
+    }
+    assert validate_fact(fact, text) is None  # the name is nowhere
+    assert validate_fact(fact, text, "Seguridad de Aplicaciones") is not None
+    heading_quote = dict(fact, cita="Seguridad de Aplicaciones gestiona QUILLBERRY")
+    assert validate_fact(heading_quote, text, "Seguridad de Aplicaciones") is None  # not literal

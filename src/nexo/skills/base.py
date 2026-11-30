@@ -121,3 +121,45 @@ def output_of(record: SkillRun) -> dict[str, Any]:
     except json.JSONDecodeError:
         return {}
     return data if isinstance(data, dict) else {}
+
+
+RUN_SKILL = "run_skill"  # job kind: a skill run executed by the worker
+
+
+def start_background(session: Session, key: str, target: str, params: dict[str, Any]) -> SkillRun:
+    """Log a pending run and queue it for the worker (long documents)."""
+    from nexo.jobs import queue
+
+    record = SkillRun(
+        skill=key, target=target[:200], params_json=json.dumps(params), status="pending"
+    )
+    session.add(record)
+    session.flush()
+    queue.enqueue(session, RUN_SKILL, record.id, max_attempts=1)
+    session.commit()
+    return record
+
+
+def finish_background(
+    session: Session, record: SkillRun, action: Callable[[], tuple[dict[str, Any], str]]
+) -> None:
+    """Run a queued skill in the worker with the same logging as `run`."""
+    started = time.perf_counter()
+    record.status = "running"
+    session.commit()
+    try:
+        output, model = action()
+        record.status, record.output_json, record.model = (
+            "ok",
+            json.dumps(output, ensure_ascii=False),
+            model,
+        )
+    except SkillInputError:
+        record.status, record.error = "error", "El documento ya no está disponible."
+    except AIUnavailableError as exc:
+        record.status, record.error = "ai_unavailable", str(exc)[:500]
+    except Exception as exc:
+        log.warning("skill failed skill=%s error=%s", record.skill, type(exc).__name__)
+        record.status, record.error = "error", "Error inesperado al ejecutar la habilidad."
+    record.duration_ms = int((time.perf_counter() - started) * 1000)
+    session.commit()

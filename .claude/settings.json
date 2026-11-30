@@ -9,7 +9,9 @@
       "Bash(ruff *)",
       "Bash(git status *)",
       "Bash(git diff *)",
-      "Bash(git log *)"
+      "Bash(git log *)",
+      "Bash(uv run pytest *)",
+      "Bash(uv run ruff *)"
     ],
     "ask": [
       "Bash(git commit *)",

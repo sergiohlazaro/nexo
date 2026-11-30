@@ -14,7 +14,7 @@ Uso individual, local-first, sin dependencias cloud obligatorias.
 
 ## Estado actual
 
-Fase: **8 — Cifrado en reposo e importación web: hecha y revisada en el navegador** (29-11-2026) (actualiza esta línea al cerrar cada fase).
+Fase: **9 — Base global cifrada, instancia limpia y calidad de la IA: implementada, pendiente de revisión en el navegador** (30-11-2026) (actualiza esta línea al cerrar cada fase).
 
 ## Decisiones (aprobadas en la Fase 0, 27-11-2026)
 
@@ -37,7 +37,7 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 | Citas | El LLM cita **alias por petición** (`F1…Fn`); el código valida contra el mapa de fragmentos recuperados y autorizados | 🔄 | 0010 |
 | Dependencias | **uv** + `uv.lock`, Python 3.13 del sistema (`requires-python >= 3.12`) | 🔄 | 0012 |
 | Autenticación | Usuario local por CLI, Argon2id, sesión `SameSite=Strict`, CSRF, CSP estricta | ✅ | 0014 |
-| Cifrado en reposo | SQLCipher por espacio + originales AES-GCM; clave de datos envuelta con la contraseña (Argon2id) y clave de recuperación; desbloqueo al iniciar sesión | 🔄 | 0016, 0017 |
+| Cifrado en reposo | SQLCipher por espacio + originales AES-GCM; clave de datos envuelta con la contraseña (Argon2id) y clave de recuperación; desbloqueo al iniciar sesión; base global también cifrada | 🔄 | 0016, 0017, 0018 |
 | Docker | No se usa en el MVP. El análisis aislado usa **bubblewrap** (sin red, solo lectura, límites) | 🔄 | 0013, 0015 |
 
 ## Reglas de seguridad (no negociables)
@@ -69,7 +69,7 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 
 ## Comandos
 
-Verificados el 29-11-2026 (Fases 1–8), desde la raíz del repositorio:
+Verificados el 30-11-2026 (Fases 1–9), desde la raíz del repositorio:
 
 - Entorno: `uv sync` (crea `.venv` con el Python 3.13 del sistema a partir de `uv.lock`)
 - Crear o migrar bases: `uv run nexo db upgrade`
@@ -87,6 +87,7 @@ Verificados el 29-11-2026 (Fases 1–8), desde la raíz del repositorio:
 - Rendimiento: `uv run pytest -m perf -s`
 - Evaluación RAG: `uv run python tests/rag_eval/run_eval.py` (escribe `tests/rag_eval/REPORT.md`)
 - Evaluación de extracción: `uv run python tests/rag_eval/knowledge_eval.py` (`KNOWLEDGE_REPORT.md`)
+- Calibración de la recuperación: `uv run python tests/rag_eval/calibrate.py` (`CALIBRATION.md`)
 - Lint y formato: `uv run ruff check src tests` · `uv run ruff format src tests`
 - Desarrollo: siempre `NEXO_DATA_DIR=./var/dev` en `.env`
 

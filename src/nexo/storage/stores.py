@@ -35,17 +35,33 @@ class WorkspaceNeedsMigrationError(RuntimeError):
 
 
 class GlobalStore:
+    """The global database. When encryption covers it (ADR 0018) every new connection
+    asks the keyring for its key, so a locked NEXO cannot open it; `dispose()` on lock
+    drops the connections that already hold the key."""
+
     def __init__(self, settings: Settings) -> None:
+        self.settings = settings
         self.path = settings.global_db_path
-        self.engine: Engine = make_engine(self.path)
+        self.engine: Engine = make_engine(self.path, key=self.key)
         self.session_factory = sessionmaker(self.engine, expire_on_commit=False)
+
+    def key(self) -> str | None:
+        return keyring.global_db_key(self.settings)
+
+    @property
+    def readable(self) -> bool:
+        """False while the global database is encrypted and NEXO is locked."""
+        return not (keyring.global_encrypted(self.settings) and keyring.is_locked(self.settings))
+
+    def revision(self) -> str | None:
+        return migrations.current_revision(self.path, self.key)
 
     def upgrade(self) -> None:
         migrations.upgrade(self.engine, "global")
         self.path.chmod(0o600)
 
     def is_current(self) -> bool:
-        return migrations.current_revision(self.path) == migrations.head_revision("global")
+        return self.revision() == migrations.head_revision("global")
 
     def session(self) -> Session:
         return self.session_factory()

@@ -1,7 +1,7 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 8 — Cifrado en reposo e importación web: implementada y revisada en el navegador el 29-11-2026** (ver §4.1).
-Siguiente paso: mejoras aplazadas (sincronización automática, BitLocker, servicio systemd activo). Fase 7 (conectores, copias de seguridad, SQLCipher, rendimiento, systemd).
+**Fase actual: 9 — Base global cifrada, instancia limpia y calidad de la IA: implementada el 29-11-2026, pendiente de revisión en el navegador** (ver §4.1).
+Siguiente paso: revisión de la Fase 9 en Edge. Mejoras aplazadas: sincronización automática de carpetas, confirmar BitLocker, activar el servicio systemd, desactivar la carga JIT de LM Studio (entonces `NEXO_LLM_AUTOLOAD=false` y cargar los modelos a mano).
 
 ## 1. Fases
 
@@ -14,6 +14,7 @@ Siguiente paso: mejoras aplazadas (sincronización automática, BitLocker, servi
 | 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ✅ Hecha (27-11-2026). Los pasos ordenados de procedimiento pasan a la Fase 5 |
 | 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ✅ Hecha (28-11-2026) |
 | 6 | Habilidades (RACI, exportación, resumen, glosario, cambios entre versiones), diagramas, procesamiento incremental, análisis aislado con bubblewrap, menú plegable | ✅ Hecha (28-11-2026) |
+| 9 | Base global cifrada, espacio «Conocimiento personal» por defecto, instancia de desarrollo limpia, evaluación ampliada y recuperación calibrada, extracción y contradicciones mejoradas, resumen y glosario completos, comparación palabra a palabra | 🔶 Implementada (29-11-2026), pendiente de revisión |
 | 8 | Cifrado en reposo (SQLCipher, originales), copias y exportaciones cifradas, importación de espacios desde la web | ✅ Hecha (29-11-2026) |
 | 7 | Conectores locales, formatos XLSX/PPTX/CSV/JSON/EML, OCR, copias de seguridad, exportación de espacios, rendimiento, modelos, systemd, evaluación de SQLCipher | ✅ Hecha (29-11-2026) |
 
@@ -39,8 +40,9 @@ Detalle en los ADR. Cambiar una decisión aprobada requiere un ADR nuevo que la 
 - [ ] Decidir la raíz del repositorio (ahora `~/Proyectos/nexo/nexo-kit`), `git init` y abrir
       Claude Code **en esa raíz**; comprobar `/status` y `/sandbox`.
 - [ ] Confirmar BitLocker en `C:` (`manage-bde -status C:` como administrador).
-- [ ] LM Studio: desactivar carga JIT, reducir contexto del chat a 8–16 k, comprobar que CORS y
-      "servir en la red local" están desactivados.
+- [ ] LM Studio: desactivar carga JIT (aplazado por el usuario el 29-11-2026). Contexto del
+      chat a 8 k, CORS y "servir en la red local" desactivados y registro de prompts
+      (`logSensitiveData`) desactivado: comprobado el 30-11-2026.
 - [ ] (Antes de la Fase 3) cargar un modelo de embeddings multilingüe y uno de chat sin
       razonamiento (ADR 0007).
 
@@ -223,6 +225,26 @@ acceso; clave desbloqueada en memoria temporal (ADR 0017).
 | 8.5 | Exportaciones cifradas con una frase (mín. 10 caracteres); importación con la frase, recifrado con las claves del equipo | [A] |
 | 8.6 | Importación de espacios desde la web (archivo, frase, nombre), con límite propio (`NEXO_MAX_IMPORT_MB`) | [A] + [M] |
 
+### Fase 9 — Base global cifrada y calidad de la IA
+
+Peticiones del 29-11-2026: cifrar la base global; dejar la instancia limpia con
+«Conocimiento personal» como espacio por defecto; ampliar la evaluación y calibrar la
+búsqueda; mejorar el prompt de extracción y probar otro modelo (`qwen/qwen3-4b-2507`,
+descargado por el usuario); contradicciones; resumen y glosario de documentos largos;
+comparación palabra a palabra (ADR 0018).
+
+| # | Criterio | Verificación |
+|---|---|---|
+| 9.1 | Con el cifrado activado, `nexo.db` no contiene texto legible (nombres de espacios); bloqueado, nada puede abrirla; `nexo encryption enable` la cifra también en instalaciones cifradas antes | [A] |
+| 9.2 | Con NEXO bloqueado, el inicio de sesión comprueba la contraseña contra el llavero y desbloquea; los intentos fallidos se limitan (5 en 5 min), no revelan si el usuario existe y pasan a la auditoría al desbloquear | [A] |
+| 9.3 | Una sesión abierta cuando NEXO se bloquea vuelve al inicio de sesión; `/desbloquear` redirige a él | [A] |
+| 9.4 | Cada usuario nuevo empieza con el espacio «Conocimiento personal»; la instancia de desarrollo solo contiene ese espacio vacío | [A] + [M] |
+| 9.5 | Corpus de evaluación ampliado (23 documentos, 84 preguntas con distractores y 13 sin respuesta); calibración documentada en `CALIBRATION.md` y aplicada | [L] |
+| 9.6 | Prompt de extracción v2 (apartado como sujeto, tabla de verbos, ejemplos) comparado con el v1 y con `qwen3-4b-2507` | [L] |
+| 9.7 | No se marcan como contradicción las aprobaciones acumulativas («además», «también»), las fuentes que nombran a ambos ni la delegación jerárquica | [A] |
+| 9.8 | Resumen y glosario leen el documento entero por partes; los largos se ejecutan en segundo plano y la página muestra el progreso | [A] |
+| 9.9 | La comparación marca las palabras quitadas y añadidas dentro de un párrafo editado; el resumen de cambios con IA las recibe | [A] |
+
 ### 4.1. Estado de los criterios (27-11-2026)
 
 Ejecución: `uv run pytest` → **82 pruebas en verde** (incluida la e2e de `nexo serve`), Ruff
@@ -286,6 +308,16 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
 | 8.1–8.3 | ✅ `tests/integration/test_encryption.py` (10 pruebas) y `tests/unit/test_crypto.py` (formato de flujo, manipulación, truncado, clave errónea) |
 | 8.4–8.6 | ✅ `tests/integration/test_backup.py` (13 pruebas: copias cifradas, restauración con contraseña y con clave de recuperación, exportación/importación con frase, importación web) |
 
+| Fase 9 (30-11-2026, 288 pruebas en verde) | Estado |
+|---|---|
+| 9.1–9.3 | ✅ `tests/integration/test_encryption.py` (base global ilegible y cerrada bloqueada, intentos limitados, usuario desconocido, cifrado tardío, sesión que vuelve al login) |
+| 9.4 | ✅ `tests/integration/test_workspaces.py`; instancia `var/dev` limpia con un solo espacio vacío (falta [M] en Edge) |
+| 9.5 | ✅ `tests/rag_eval/CALIBRATION.md` y `REPORT.md`: recuperación 71/71, respuestas 65/71 (92 %), citas 69/71, 13/13 sin inventar; se mantienen los valores |
+| 9.6 | ✅ `tests/rag_eval/KNOWLEDGE_REPORT.md`: v1 12/22, v2 16/22 con 0 aprobaciones dudosas; `qwen3-4b-2507` 16/22 pero 2,6 veces más lento; se queda `qwen3.5-4b` |
+| 9.7 | ✅ `tests/integration/test_knowledge.py` (tres heurísticas; fallan si se desactivan) |
+| 9.8 | ✅ `tests/integration/test_skills.py` (documento largo en segundo plano, cobertura) |
+| 9.9 | ✅ `tests/integration/test_compare_global.py` (diferencias por palabras) |
+
 ## 5. Incidencias abiertas
 
 - Fase 0: la llamada de prueba a `/v1/embeddings` provocó la carga JIT del modelo de
@@ -302,27 +334,30 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
   mostró correctamente como «IA no disponible».
 - Fase 3: el asistente responde cada pregunta sin el historial de la conversación (decisión de
   seguridad); las preguntas de seguimiento deben ser autocontenidas.
-- Fase 3: el umbral de distancia semántica (0,70) y el corte de contexto (8 fragmentos,
-  12 000 caracteres) son iniciales; recalibrar con un conjunto de evaluación mayor.
-- Fase 4: la extracción con `qwen3.5-4b` es conservadora (4/9 hechos de referencia) y a veces
-  confunde la relación («concede» o «evalúa» como «aprueba»): todo pasa por revisión humana.
-- Fase 4: la detección de contradicciones es heurística (misma aprobación o responsabilidad
-  atribuida a sujetos distintos por documentos distintos); puede marcar aprobaciones
-  múltiples legítimas, que se resuelven con «Las dos son válidas».
+- ~~Fase 3: el umbral semántico y el corte de contexto eran iniciales~~ Calibrados en la
+  Fase 9 (84 preguntas): se mantienen 0,70 / 8 fragmentos / 3 por documento (92 % de
+  respuestas correctas, 13/13 sin inventar). El umbral no separa las preguntas sin
+  respuesta; eso lo hacen el modelo y la validación de citas.
+- Fase 4: la extracción con `qwen3.5-4b` era conservadora. En la Fase 9, con el prompt v2,
+  encuentra 16/22 hechos de referencia (antes 12/22) y ninguna aprobación dudosa; sigue
+  dejando hechos sin encontrar, así que todo pasa por revisión humana.
+- Fase 4: la detección de contradicciones es heurística. Desde la Fase 9 no marca las
+  aprobaciones acumulativas, las fuentes que nombran a ambos sujetos ni la delegación
+  jerárquica; otros casos legítimos se resuelven con «Las dos son válidas».
 - Pruebas `-m llm`: un fallo intermitente observado una vez (modelo no determinista y GPU
   compartida con el servidor); tres ejecuciones seguidas posteriores en verde.
 - ~~Fase 5: el menú lateral ya es largo~~ Resuelto en la Fase 6 con grupos plegables.
-- Fase 5: la comparación es por párrafos dentro de cada apartado (sin diferencias palabra a
-  palabra); la Fase 6 añade el resumen de cambios con IA.
+- ~~Fase 5: la comparación es por párrafos (sin diferencias palabra a palabra)~~ Resuelto
+  en la Fase 9.
 - Fase 6: el aislamiento depende de los espacios de nombres de usuario sin privilegios; en
   modo `auto`, si `bwrap` no está, se analiza sin aislar y se avisa en el log (usa
   `NEXO_PARSER_SANDBOX=required` para impedirlo).
-- Fase 6: el resumen y el glosario usan como mucho los primeros fragmentos del documento
-  (límite de contexto del modelo de 4 B); en documentos largos son parciales.
+- ~~Fase 6: el resumen y el glosario usan como mucho los primeros fragmentos del documento~~
+  Resuelto en la Fase 9: leen el documento entero por partes (hasta unos 100 000 caracteres).
 - ~~Fase 7: copias y `.nexo` sin cifrar; importación solo por CLI~~ Resuelto en la Fase 8.
 - Fase 8: el cifrado es tan fuerte como la contraseña de acceso (ADR 0017); con 4 caracteres
   es débil frente a quien copie `keyring.json`. Cambiarla por una frase larga.
-- Fase 8: la base global (usuarios, nombres de espacios, auditoría) no se cifra.
+- ~~Fase 8: la base global (usuarios, nombres de espacios, auditoría) no se cifra~~ Resuelto en la Fase 9 (ADR 0018).
 - Fase 8: la copia diaria programada falla si NEXO está bloqueado (tras reiniciar, hasta
   iniciar sesión o ejecutar `nexo unlock`).
 - Fase 7: la sincronización de carpetas es a petición (botón o `nexo sync`); no vigila

@@ -6,7 +6,12 @@
   <a class="btn btn--ghost" href="{{ url_for('skills.index', ws_uuid=current_ws.uuid) }}">Habilidades</a>
 {% endcall %}
 
-{% if record.status != 'ok' %}
+{% if record.status in ('pending', 'running') %}
+<section class="card" hx-get="{{ request.full_path }}" hx-trigger="every 3s" hx-select=".content" hx-target=".content" hx-swap="outerHTML">
+  <p class="ai-label">{{ icon('sparkles') }}{{ 'Analizando el documento por partes…' if record.status == 'running' else 'En cola: empezará en cuanto el procesador esté libre…' }}</p>
+  <p class="hint">Los documentos largos se leen enteros, por tramos, en segundo plano. Puedes salir de esta página: el resultado quedará en el historial de habilidades.</p>
+</section>
+{% elif record.status != 'ok' %}
 <div class="alert alert--warning">{{ icon('alert') }}<span>{{ record.error or 'La habilidad no terminó correctamente.' }}</span></div>
 {% else %}
 <p class="ai-label">{{ icon('sparkles') }}Interpretación generada por IA ({{ record.model }}), validada en código. Revisa las fuentes antes de usarla.</p>
@@ -48,6 +53,11 @@
   </section>
 {% endif %}
 
+{% if out.coverage and out.coverage.chunks_used < out.coverage.chunks_total %}
+<p class="hint">Documento muy largo: se han leído los primeros {{ out.coverage.chunks_used }} de {{ out.coverage.chunks_total }} fragmentos.</p>
+{% elif out.coverage and out.coverage.parts > 1 %}
+<p class="hint">Documento leído entero en {{ out.coverage.parts }} partes ({{ out.coverage.chunks_total }} fragmentos).</p>
+{% endif %}
 {% if out.unsupported %}
 <div class="note note--danger">
   <p class="note__title">{{ icon('alert') }}Sin respaldo</p>

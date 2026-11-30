@@ -17,8 +17,12 @@ from nexo.search.lexical import SearchHit
 from nexo.search.rrf import fuse
 
 CANDIDATES = 30
-# Cosine distance above which a semantic neighbour is considered unrelated. Loose on
-# purpose (similarity < 0.30); to be calibrated with the evaluation set (ADR 0005).
+# Cosine distance above which a semantic neighbour is considered unrelated. Calibrated
+# with bge-m3 (tests/rag_eval/CALIBRATION.md): the nearest fragment of every answerable
+# question was at most 0.53 away and recall did not change between 0.55 and 0.80, so the
+# loose value is kept; unanswerable questions overlap that range (0.32-0.76), so the
+# threshold cannot detect them: the "no evidence" answer comes from the model and the
+# citation check.
 MAX_DISTANCE = 0.70
 
 

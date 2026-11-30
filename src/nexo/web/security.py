@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import time
 
-from flask import Flask, Response, abort, g, redirect, request, session, url_for
+from flask import Flask, Response, abort, flash, g, redirect, request, session, url_for
 
 from nexo.crypto import keyring
 from nexo.storage.global_models import User
 from nexo.web.helpers import nexo
 
-PUBLIC_ENDPOINTS = frozenset({"auth.login", "static"})
-UNLOCK_ENDPOINTS = frozenset({"auth.unlock", "auth.logout", "static", "system.ai_status"})
+PUBLIC_ENDPOINTS = frozenset({"auth.login", "auth.unlock_page", "static"})
 IDLE_TIMEOUT_S = 2 * 60 * 60
 
 CSP = "; ".join(
@@ -45,6 +44,19 @@ def init_app(app: Flask) -> None:
     @app.before_request
     def require_login():  # type: ignore[no-untyped-def]
         g.user = None
+        ctx = nexo()
+        if keyring.is_locked(ctx.settings):
+            # Locked (logout elsewhere, `nexo lock`, restart): nothing encrypted may stay
+            # open, and the session must log in again to unlock (ADR 0018).
+            ctx.workspace_store.dispose_all()
+            ctx.global_store.dispose()
+            if session.get("user_id") is not None:
+                session.clear()
+                if request.endpoint not in PUBLIC_ENDPOINTS:
+                    flash("NEXO se ha bloqueado: inicia sesión para abrir los datos.", "info")
+            if request.endpoint in PUBLIC_ENDPOINTS:
+                return None
+            return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
         user_id = session.get("user_id")
         last_seen = session.get("seen", 0)
         if user_id is not None and time.time() - last_seen > IDLE_TIMEOUT_S:
@@ -59,13 +71,6 @@ def init_app(app: Flask) -> None:
                 session.clear()
         if g.user is None and request.endpoint not in PUBLIC_ENDPOINTS:
             return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
-        if (
-            g.user is not None
-            and request.endpoint not in UNLOCK_ENDPOINTS
-            and keyring.is_locked(nexo().settings)
-        ):
-            nexo().workspace_store.dispose_all()
-            return redirect(url_for("auth.unlock", next=request.full_path.rstrip("?")))
         return None
 
     @app.teardown_request

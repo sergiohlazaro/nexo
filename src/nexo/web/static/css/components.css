@@ -508,6 +508,10 @@ textarea { resize: vertical; }
 .diff__line--add { background: var(--success-soft); }
 .diff__line--del { background: var(--danger-soft); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger) 60%, transparent); }
 .diff__line--eq { color: var(--text-muted); }
+.diff__line--edit { background: var(--surface-2, transparent); }
+.diff__word { border-radius: 3px; padding: 0 2px; text-decoration-thickness: 1px; }
+.diff__word--add { background: var(--success-soft); text-decoration: none; font-weight: 600; }
+.diff__word--del { background: var(--danger-soft); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger) 60%, transparent); }
 
 .global-form { display: grid; gap: var(--space-4); margin-bottom: var(--space-4); }
 .global-form__spaces { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }

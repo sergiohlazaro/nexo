@@ -1,4 +1,7 @@
-"""Deterministic comparison of two documents or versions, section by section (no AI)."""
+"""Deterministic comparison of two documents or versions, section by section (no AI).
+
+Paragraphs are aligned first; a paragraph that was edited (similar enough to its old
+version) is shown once, with the words removed and added marked inside it."""
 
 from __future__ import annotations
 
@@ -12,13 +15,66 @@ from sqlalchemy.orm import Session
 from nexo.storage.workspace_models import Chunk, DocumentVersion
 
 _PARAGRAPH = re.compile(r"\n\s*\n")
+_TOKEN = re.compile(r"\w+|[^\w\s]+|\s+")
+SIMILAR = 0.5  # word similarity above which two paragraphs are one edited paragraph
+
+Segment = tuple[str, str]  # (op, text): "=" kept, "-" removed, "+" added
 
 
 @dataclass
 class SectionDiff:
     title: str
     status: str  # same | added | removed | changed
-    lines: list[tuple[str, str]] = field(default_factory=list)  # (op, paragraph): = + -
+    # (op, paragraph): "=" same, "+" added, "-" removed, "~" edited (new text; the
+    # word-level changes are in `words` under the same index)
+    lines: list[tuple[str, str]] = field(default_factory=list)
+    words: dict[int, list[Segment]] = field(default_factory=dict)
+
+    def old_text(self, index: int) -> str:
+        return "".join(t for op, t in self.words.get(index, []) if op != "+")
+
+
+def word_diff(old: str, new: str) -> list[Segment]:
+    """Word-level differences, merging consecutive tokens with the same operation."""
+    a, b = _TOKEN.findall(old), _TOKEN.findall(new)
+    out: list[Segment] = []
+
+    def push(op: str, text: str) -> None:
+        if not text:
+            return
+        if out and out[-1][0] == op:
+            out[-1] = (op, out[-1][1] + text)
+        else:
+            out.append((op, text))
+
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            push("=", "".join(a[i1:i2]))
+        else:
+            push("-", "".join(a[i1:i2]))
+            push("+", "".join(b[j1:j2]))
+    return out
+
+
+def _similarity(old: str, new: str) -> float:
+    return difflib.SequenceMatcher(a=old.split(), b=new.split(), autojunk=False).ratio()
+
+
+def _replace_block(diff: SectionDiff, old: list[str], new: list[str]) -> None:
+    """Pair edited paragraphs in order; the rest are plain removals and additions."""
+    j = 0
+    for paragraph in old:
+        match = next(
+            (k for k in range(j, len(new)) if _similarity(paragraph, new[k]) >= SIMILAR), None
+        )
+        if match is None:
+            diff.lines.append(("-", paragraph))
+            continue
+        diff.lines.extend(("+", p) for p in new[j:match])
+        diff.words[len(diff.lines)] = word_diff(paragraph, new[match])
+        diff.lines.append(("~", new[match]))
+        j = match + 1
+    diff.lines.extend(("+", p) for p in new[j:])
 
 
 @dataclass
@@ -53,13 +109,12 @@ def compare(session: Session, a: DocumentVersion, b: DocumentVersion) -> Compari
         elif old == new:
             result.append(SectionDiff(key, "same", [("=", p) for p in old]))
         else:
-            lines: list[tuple[str, str]] = []
+            diff = SectionDiff(key, "changed")
             matcher = difflib.SequenceMatcher(a=old, b=new, autojunk=False)
             for tag, i1, i2, j1, j2 in matcher.get_opcodes():
                 if tag == "equal":
-                    lines.extend(("=", p) for p in old[i1:i2])
+                    diff.lines.extend(("=", p) for p in old[i1:i2])
                 else:
-                    lines.extend(("-", p) for p in old[i1:i2])
-                    lines.extend(("+", p) for p in new[j1:j2])
-            result.append(SectionDiff(key, "changed", lines))
+                    _replace_block(diff, old[i1:i2], new[j1:j2])
+            result.append(diff)
     return Comparison(result)

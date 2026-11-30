@@ -85,7 +85,9 @@ def raci_csv(workspace, handle, db):  # type: ignore[no-untyped-def]
     )
 
 
-def _run_ai(workspace, db, key: str, target: str, params, compute):  # type: ignore[no-untyped-def]
+def _run_ai(workspace, db, key: str, target: str, params, compute, background=False):  # type: ignore[no-untyped-def]
+    if background and nexo().llm is not None:
+        return _to_run(workspace, base.start_background(db, key, target, params))
     try:
         record = base.run(
             db, key, target, params, lambda: (compute(_llm_or_unavailable()), nexo().llm.chat_model)
@@ -109,6 +111,7 @@ def summary(workspace, handle, db):  # type: ignore[no-untyped-def]
         doc.title,
         {"document_id": doc.id},
         lambda llm: ai_skills.summarize(db, doc, llm),
+        background=ai_skills.needs_background(db, doc),
     )
 
 
@@ -126,6 +129,7 @@ def glossary(workspace, handle, db):  # type: ignore[no-untyped-def]
         doc.title,
         {"document_id": doc.id},
         lambda llm: ai_skills.glossary(db, doc, llm),
+        background=ai_skills.needs_background(db, doc),
     )
 
 

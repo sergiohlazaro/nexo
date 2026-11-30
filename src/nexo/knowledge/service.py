@@ -11,7 +11,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from nexo.knowledge.text import contains, normalize
@@ -193,6 +193,68 @@ def _sources(assertion: Assertion) -> set[str]:
     return docs or {f"manual:{assertion.id}"}
 
 
+# Words that make two approvals or responsibilities cumulative rather than exclusive
+# ("además la Oficina de Accesos", "doble autorización", "en su ausencia…").
+CUMULATIVE = (
+    "ademas",
+    "tambien",
+    "junto con",
+    "junto a",
+    "conjuntamente",
+    "doble",
+    "ambos",
+    "ambas",
+    "en su ausencia",
+    "en ausencia",
+    "por delegacion",
+    "delega",
+)
+HIERARCHY = ("pertenece_a", "depende_de")
+
+
+def _end(assertion: Assertion, mode: str) -> str:
+    """The end that differs between the two assertions of a possible conflict."""
+    if mode == "by_object":
+        return assertion.subject.name
+    return assertion.object_entity.name if assertion.object_entity else assertion.object_value
+
+
+def _compatible(session: Session, a: Assertion, b: Assertion, mode: str) -> bool:
+    """Heuristics for legitimate multiple values (not a contradiction):
+    - a source of one of them also names the other (joint or sequential approval);
+    - a quote says it is cumulative ("además", "también", "doble autorización"…);
+    - one subject belongs to or depends on the other (delegation in the hierarchy)."""
+    for this, other in ((a, b), (b, a)):
+        name = _end(other, mode)
+        for ev in this.evidence:
+            chunk = session.get(Chunk, ev.chunk_id)
+            if chunk is not None and contains(normalize(chunk.text), name):
+                return True
+            quote = f" {normalize(ev.quote)} "
+            if any(f" {cue} " in quote for cue in CUMULATIVE):
+                return True
+    if mode == "by_object":
+        linked = session.scalar(
+            select(Assertion.id).where(
+                Assertion.predicate.in_(HIERARCHY),
+                Assertion.review_status.in_(LIVE),
+                or_(
+                    and_(
+                        Assertion.subject_id == a.subject_id,
+                        Assertion.object_entity_id == b.subject_id,
+                    ),
+                    and_(
+                        Assertion.subject_id == b.subject_id,
+                        Assertion.object_entity_id == a.subject_id,
+                    ),
+                ),
+            )
+        )
+        if linked is not None:
+            return True
+    return False
+
+
 def detect_conflicts(session: Session, assertion_ids: set[int]) -> int:
     created = 0
     for assertion_id in sorted(assertion_ids):
@@ -216,6 +278,8 @@ def detect_conflicts(session: Session, assertion_ids: set[int]) -> int:
         for b in session.scalars(stmt):
             if _sources(a) & _sources(b):
                 continue  # same document: not a contradiction between sources
+            if _compatible(session, a, b, mode):
+                continue
             low, high = sorted((a.id, b.id))
             exists = session.scalar(
                 select(Conflict.id).where(
