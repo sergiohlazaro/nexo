@@ -3,7 +3,8 @@
 {% block title %}Mis notas · {{ current_ws.name }}{% endblock %}
 {% block content %}
 {{ page_header('Mis notas', 'Notas personales de ' ~ current_ws.name ~ '. No son conocimiento corporativo ni fuentes del asistente.') }}
-<section class="card note-block">
+<div class="stack">
+<section class="card note-block note-block--standalone">
   <form class="note-block__form" method="post" action="{{ url_for('personal.create_note', ws_uuid=current_ws.uuid) }}">
     {{ csrf() }}<input type="hidden" name="target_kind" value="none">
     <label class="visually-hidden" for="free-note">Nueva nota</label>
@@ -34,4 +35,5 @@
 {% else %}
 <section class="card empty">{{ icon('note', 'empty__icon') }}<p>No tienes notas en este espacio.</p></section>
 {% endif %}
+</div>
 {% endblock %}

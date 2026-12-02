@@ -39,7 +39,7 @@
     {% for ev in a.evidence %}
     <li>
       <blockquote>«{{ ev.quote }}»</blockquote>
-      <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=ev.document_id, version=ev.version_id) }}#f{{ ev.chunk_id }}">{{ icon('file') }}Ver fuente{% if ev.page %} · pág. {{ ev.page }}{% endif %}{% if ev.section_path %} · {{ ev.section_path }}{% endif %}</a>
+      <a href="{{ url_for('documents.detail', ws_uuid=current_ws.uuid, document_id=ev.document_id, version=ev.version_id) }}#f{{ ev.chunk_id }}">{{ icon('file') }}<span>Ver fuente{% if ev.page %} · pág. {{ ev.page }}{% endif %}{% if ev.section_path %} · {{ ev.section_path }}{% endif %}</span></a>
     </li>
     {% endfor %}
   </ul>

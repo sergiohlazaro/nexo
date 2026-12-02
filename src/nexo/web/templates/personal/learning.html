@@ -3,6 +3,7 @@
 {% block title %}Aprendizaje · {{ current_ws.name }}{% endblock %}
 {% block content %}
 {{ page_header('Pendientes de aprendizaje', 'Lo que tú decides aprender en ' ~ current_ws.name ~ '. El asistente responde «¿Qué tengo pendiente de aprender?» solo con esta lista.') }}
+<div class="stack">
 <section class="card">
   <form class="form learning-form" method="post" action="{{ url_for('personal.create_learning', ws_uuid=current_ws.uuid) }}">
     {{ csrf() }}<input type="hidden" name="target_kind" value="none">
@@ -31,4 +32,5 @@
 {% else %}
 <section class="card empty">{{ icon('book', 'empty__icon') }}<p>No hay pendientes de aprendizaje registrados.</p></section>
 {% endif %}
+</div>
 {% endblock %}
