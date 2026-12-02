@@ -18,7 +18,7 @@ NEXO es un **segundo cerebro profesional**: almacena, organiza, relaciona y recu
 conocimiento, y responde preguntas en lenguaje natural con respuestas rápidas, precisas y
 fundamentadas en la documentación.
 
-Es reutilizable entre clientes (el primero es Verisure) con datos estrictamente separados.
+Es reutilizable entre clientes con datos estrictamente separados.
 
 ### Consultas de referencia
 
@@ -122,7 +122,7 @@ operativas, sin simular respuestas de IA.
 
 ### A. Espacios de trabajo
 
-Cada espacio representa un cliente, empresa, departamento o contexto (p. ej. Verisure,
+Cada espacio representa un cliente, empresa, departamento o contexto (p. ej. Cliente A,
 Cliente B, Conocimiento personal) y contiene sus documentos, personas, procesos,
 procedimientos, tareas y conversaciones.
 

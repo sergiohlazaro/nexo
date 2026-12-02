@@ -23,7 +23,7 @@ def test_accepts_loopback_listen_address(host):
 
 
 @pytest.mark.parametrize(
-    "url", ["http://192.168.1.5:1234/v1", "https://api.example.com/v1", "http://10.2.0.2/v1"]
+    "url", ["http://192.168.1.5:1234/v1", "https://api.example.com/v1", "http://10.0.0.2/v1"]
 )
 def test_rejects_remote_llm_without_opt_in(url):
     with pytest.raises(ConfigError, match="NEXO_ALLOW_REMOTE_LLM"):

@@ -45,7 +45,7 @@ anfitrión. Modelos cargados: `qwen3.5-4b` (chat, razonamiento, Q4_K_S) y
 | Chat | Un modelo **instruct de 3–4 B sin razonamiento** (p. ej. variante *Instruct* de Qwen 3/3.5 de 4 B, Gemma 3 4B, Llama 3.2 3B) en Q4_K_M | Cabe completo en 4 GB con contexto 8–16 k |
 | Configuración LM Studio | Contexto **8 192–16 384**, *GPU offload* máximo, *Flash Attention* si está disponible, carga JIT desactivada | La caché KV con 262 k de contexto no cabe en VRAM |
 
-**Actualización (27-11-2026):** en `D:\LLMs\modelos` ya están `bge-m3` (Q8_0) y
+**Actualización (27-11-2026):** en la carpeta de modelos de LM Studio ya están `bge-m3` (Q8_0) y
 `Qwen3-Embedding-0.6B` (Q8_0), ambos de 1024 dimensiones, además de `qwen3.5-4b`
 (ver `docs/ENTORNO.md` §8.3). No hay que descargar nada. Elección provisional de
 embeddings: **`bge-m3`** (no necesita instrucción en la consulta y tiene un contexto de

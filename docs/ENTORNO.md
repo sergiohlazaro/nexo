@@ -7,12 +7,12 @@ valores marcados como *suposición* no se han podido comprobar directamente.
 
 | Elemento | Resultado |
 |---|---|
-| Windows | 11, compilación 10.0.22631 (23H2) |
+| Windows | 11 (23H2) |
 | WSL | 3.0.5.0, kernel 6.18.58.1-microsoft-standard-WSL2, WSLg 1.0.79 |
 | Distribución | Debian GNU/Linux 13 (trixie), 13.7 |
 | systemd | Activo (`/etc/wsl.conf`: `[boot] systemd=true`) |
 | `.wslconfig` | `memory=9GB`, `processors=6`, `swap=4GB`, `networkingMode=mirrored` |
-| Ubicación del proyecto | `/home/ch3d1p3/Proyectos/nexo/nexo-kit`, en ext4 del disco virtual de WSL2 (`/dev/sdd`). **No** está bajo `/mnt/c` ✅ |
+| Ubicación del proyecto | `~/Proyectos/nexo/nexo-kit`, en ext4 del disco virtual de WSL2. **No** está bajo `/mnt/c` ✅ |
 | Git | 2.47.3, `user.name` configurado. **El directorio aún no es un repositorio** |
 
 ## 2. Python y herramientas
@@ -68,11 +68,11 @@ Solo se anota; no se usa en el MVP.
 
 ## 7. Red WSL2 ↔ Windows
 
-- `networkingMode=mirrored` **activo** (interfaz de bucle con `10.255.255.254`, misma IP de LAN
+- `networkingMode=mirrored` **activo** (interfaz de bucle propia de WSL, misma IP de LAN
   que el anfitrión, `localhost:1234` responde).
-- Hay una interfaz `eth0 10.2.0.2/32` con ruta `0.0.0.0/1`: parece una **VPN activa** en
+- Hay una interfaz `eth0` con una dirección `/32` y ruta `0.0.0.0/1`: parece una **VPN activa** en
   Windows, reflejada por el modo mirrored. No afecta a NEXO, pero conviene saberlo.
-- Comprobación indicativa de exposición: `http://192.168.1.101:1234` (IP de LAN) **rechaza la
+- Comprobación indicativa de exposición: `http://<IP de LAN>:1234` **rechaza la
   conexión** → LM Studio no parece estar sirviendo en la red local ✅.
 - Consecuencia del modo mirrored: un servicio de WSL2 en `127.0.0.1` es accesible también desde
   `localhost` de Windows (así funciona el navegador), y por tanto desde **cualquier proceso o
@@ -126,7 +126,7 @@ Causas probables (una sola medición, sin aislar):
 2. Los dos modelos compiten por la VRAM (3,6 / 4 GB en uso).
 3. Windows con ≈ 2 GB de RAM libre (WSL2 reserva hasta 9 GB) → posible paginación.
 
-### 8.3. Modelos disponibles en disco (`D:\LLMs\modelos`)
+### 8.3. Modelos disponibles en disco (carpeta de modelos de LM Studio en Windows)
 
 Inventario del 27-11-2026, leído de las cabeceras GGUF sin cargar nada. LM Studio los lista
 todos (`/api/v0/models`) en estado `not-loaded`.
