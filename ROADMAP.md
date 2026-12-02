@@ -1,7 +1,8 @@
 # Hoja de ruta de NEXO
 
-**Fase actual: 9 — Base global cifrada, instancia limpia y calidad de la IA: implementada el 29-11-2026, pendiente de revisión en el navegador** (ver §4.1).
-Siguiente paso: revisión de la Fase 9 en Edge. Mejoras aplazadas: sincronización automática de carpetas, confirmar BitLocker, activar el servicio systemd, desactivar la carga JIT de LM Studio (entonces `NEXO_LLM_AUTOLOAD=false` y cargar los modelos a mano).
+**Estado: proyecto en espera desde el 02-12-2026.** Fases 0–9 implementadas; la Fase 9 está
+en revisión funcional con documentación real de un cliente en la instancia real (iniciada el
+30-11-2026, sin terminar). Al retomar, empieza por §6.
 
 ## 1. Fases
 
@@ -14,7 +15,7 @@ Siguiente paso: revisión de la Fase 9 en Edge. Mejoras aplazadas: sincronizaci�
 | 4 | Conocimiento: entidades, aserciones, personas, equipos, procesos, revisión, conflictos, explorador | ✅ Hecha (27-11-2026). Los pasos ordenados de procedimiento pasan a la Fase 5 |
 | 5 | Productividad: memoria personal, notas, favoritos, guías, pendientes de aprendizaje, comparación, búsqueda transversal | ✅ Hecha (28-11-2026) |
 | 6 | Habilidades (RACI, exportación, resumen, glosario, cambios entre versiones), diagramas, procesamiento incremental, análisis aislado con bubblewrap, menú plegable | ✅ Hecha (28-11-2026) |
-| 9 | Base global cifrada, espacio «Conocimiento personal» por defecto, instancia de desarrollo limpia, evaluación ampliada y recuperación calibrada, extracción y contradicciones mejoradas, resumen y glosario completos, comparación palabra a palabra | 🔶 Implementada (29-11-2026), pendiente de revisión |
+| 9 | Base global cifrada, espacio «Conocimiento personal» por defecto, instancia de desarrollo limpia, evaluación ampliada y recuperación calibrada, extracción y contradicciones mejoradas, resumen y glosario completos, comparación palabra a palabra | 🔶 Implementada (29-11-2026); revisión funcional con documentación real en pausa (02-12-2026) |
 | 8 | Cifrado en reposo (SQLCipher, originales), copias y exportaciones cifradas, importación de espacios desde la web | ✅ Hecha (29-11-2026) |
 | 7 | Conectores locales, formatos XLSX/PPTX/CSV/JSON/EML, OCR, copias de seguridad, exportación de espacios, rendimiento, modelos, systemd, evaluación de SQLCipher | ✅ Hecha (29-11-2026) |
 
@@ -37,14 +38,15 @@ Detalle en los ADR. Cambiar una decisión aprobada requiere un ADR nuevo que la 
 ## 3. Acciones del usuario antes de la Fase 1
 
 - [x] Instalar `socat` (hecho el 27-11-2026).
-- [ ] Decidir la raíz del repositorio (ahora `~/Proyectos/nexo/nexo-kit`), `git init` y abrir
-      Claude Code **en esa raíz**; comprobar `/status` y `/sandbox`.
+- [x] Raíz del repositorio en `~/Proyectos/nexo/nexo-kit` (repositorio privado en GitHub,
+      rama `main`).
 - [ ] Confirmar BitLocker en `C:` (`manage-bde -status C:` como administrador).
 - [ ] LM Studio: desactivar carga JIT (aplazado por el usuario el 29-11-2026). Contexto del
       chat a 8 k, CORS y "servir en la red local" desactivados y registro de prompts
       (`logSensitiveData`) desactivado: comprobado el 30-11-2026.
-- [ ] (Antes de la Fase 3) cargar un modelo de embeddings multilingüe y uno de chat sin
-      razonamiento (ADR 0007).
+- [x] Modelo de embeddings multilingüe (`text-embedding-bge-m3`) y de chat sin razonamiento
+      (`qwen3.5-4b`) disponibles en LM Studio (ADR 0007, `docs/MODELOS.md`).
+- [ ] Cambiar la contraseña de acceso de la instancia real por una frase larga (ADR 0017).
 
 ## 4. Criterios de aceptación
 
@@ -366,3 +368,27 @@ sin errores, más una prueba manual con `nexo serve` y curl sobre datos sintéti
   advertencia y conviene revisarlo.
 - Fase 6: el resumen de cambios solo ve los apartados modificados, recortados a 2 500
   caracteres cada uno.
+- ~~Revisión funcional (02-12-2026): enlaces «Ver fuente» largos que metían la tarjeta de la
+  ficha de entidad bajo el panel lateral; sin separación entre tarjetas en «Mis notas» y
+  «Pendientes de aprendizaje»~~ Resuelto el 02-12-2026.
+- Rendimiento en la instancia real (02-12-2026): `qwen3.5-4b` no cabe entero en la VRAM
+  (25 capas en GPU) y genera a ≈ 11 tokens/s; con carga JIT, la primera pregunta tras la
+  descarga por inactividad tarda unos 20 s más.
+- Los commits anteriores al 02-12-2026 conservan en el historial detalles del entorno local y
+  el nombre del primer cliente; la versión actual está anonimizada. Borrarlos del historial
+  exige reescribirlo y forzar el *push*.
+- Cambios de plantillas: `nexo serve` las carga al arrancar; tras actualizar el código hay
+  que reiniciarlo (el CSS se versiona solo).
+
+## 6. Al retomar el proyecto
+
+1. Terminar la revisión funcional con la documentación real (asistente con citas, búsqueda
+   exacta de identificadores, habilidades, extracción y revisión de hechos) y cerrar la
+   Fase 9; corregir lo que salga con reproducciones sintéticas, nunca leyendo los datos
+   reales.
+2. Acciones del usuario pendientes de §3: contraseña larga, BitLocker, carga JIT.
+3. Mejoras aplazadas: servicio systemd (arranque, copia diaria y sincronización programada),
+   sincronización automática de carpetas, ajuste de la descarga de capas a GPU en LM Studio.
+4. Mejoras de calidad abiertas en §5: extracción (16/22 hechos), contradicciones heurísticas,
+   preguntas de seguimiento sin historial, resumen de cambios limitado a los apartados
+   modificados.

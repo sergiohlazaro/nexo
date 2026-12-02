@@ -11,9 +11,17 @@ Las citas se validan contra los fragmentos recuperados, el conocimiento extraíd
 hasta que lo revisas, los documentos se analizan en un proceso aislado sin red y ningún dato
 sale del equipo.
 
-> **Estado:** fases 0 a 8 implementadas (ver [§12](#12-estado-del-proyecto-y-limitaciones)).
-> Uso individual en un PC con Windows 11 + WSL2. Durante el desarrollo solo se usan
-> documentos sintéticos.
+![Inicio de un espacio de trabajo en NEXO: documentos, fragmentos indexados, últimas
+incorporaciones, favoritos, búsqueda e índice semántico](docs/img/nexo-inicio.jpg)
+
+*Inicio de un espacio de trabajo con 45 documentos procesados (los nombres del espacio y de
+los documentos están tapados).*
+
+> **Estado:** fases 0 a 9 implementadas; **proyecto en espera** desde el 02-12-2026, con la
+> revisión funcional de la Fase 9 a medias (ver [§12](#12-estado-del-proyecto-y-limitaciones)
+> y [`ROADMAP.md`](ROADMAP.md)). Uso individual en un PC con Windows 11 + WSL2. En el
+> repositorio solo hay documentos sintéticos; la documentación real de clientes vive fuera
+> de él.
 
 ---
 
@@ -368,8 +376,9 @@ nexo-kit/
 │   └── fixtures/                   Documentos sintéticos
 ├── spikes/                         Pruebas de concepto (sqlite-vec, embeddings, SQLCipher)
 ├── docs/
-│   ├── REQUISITOS.md, ARCHITECTURE.md, ENTORNO.md, RENDIMIENTO.md
-│   └── adr/                        Decisiones de arquitectura 0001–0018
+│   ├── REQUISITOS.md, ARCHITECTURE.md, ENTORNO.md, RENDIMIENTO.md, MODELOS.md
+│   ├── adr/                        Decisiones de arquitectura 0001–0018
+│   └── img/                        Capturas para el README
 ├── ROADMAP.md, CHANGELOG.md, SECURITY.md, CLAUDE.md
 ├── pyproject.toml, uv.lock, .env.example
 └── var/                            Datos de desarrollo (no se sube a git)
@@ -452,7 +461,12 @@ resultados medidos están en [`docs/RENDIMIENTO.md`](docs/RENDIMIENTO.md),
 | 6 | Habilidades, diagramas, procesamiento incremental, análisis aislado | ✅ |
 | 7 | Formatos Office/CSV/JSON/EML, OCR, carpetas sincronizadas, copias, rendimiento, systemd | ✅ |
 | 8 | Cifrado en reposo, copias y exportaciones cifradas, importación web | ✅ |
-| 9 | Base global cifrada, espacio por defecto, evaluación ampliada, extracción, contradicciones, documentos largos, diferencias por palabras | ✅ (pendiente de revisión) |
+| 9 | Base global cifrada, espacio por defecto, evaluación ampliada, extracción, contradicciones, documentos largos, diferencias por palabras | 🔶 Implementada; revisión funcional con documentación real en pausa |
+
+**Proyecto en espera (02-12-2026).** Lo pendiente al retomarlo está en
+[`ROADMAP.md` §6](ROADMAP.md#6-al-retomar-el-proyecto): terminar la revisión funcional y
+cerrar la Fase 9, las acciones de configuración del equipo y las mejoras aplazadas (servicio
+systemd, sincronización automática de carpetas, calidad de la extracción).
 
 Criterios de aceptación y su verificación en [`ROADMAP.md`](ROADMAP.md); cambios en
 [`CHANGELOG.md`](CHANGELOG.md).
@@ -464,7 +478,9 @@ Criterios de aceptación y su verificación en [`ROADMAP.md`](ROADMAP.md); cambi
 - La copia diaria programada no se hace mientras NEXO está bloqueado (tras reiniciar, hasta
   iniciar sesión o ejecutar `nexo unlock`).
 - El asistente responde cada pregunta por separado (no usa el historial de la conversación).
-- Con un modelo de 4 B y una GTX 1050, una respuesta tarda 10–30 s (mediana 14 s). En la
+- Con un modelo de 4 B y una GTX 1050, una respuesta tarda 10–30 s (mediana 14 s); el
+  modelo no cabe entero en la VRAM y, con carga bajo demanda, la primera pregunta tras un
+  rato sin uso tarda unos 20 s más. En la
   evaluación sintética (84 preguntas) acierta el 92 % y no inventa en ninguna de las 13 sin
   respuesta. La extracción encuentra 16 de 22 hechos de referencia: todo pasa por revisión.
 - El resumen y el glosario leen el documento entero por partes (en segundo plano si es
@@ -472,6 +488,7 @@ Criterios de aceptación y su verificación en [`ROADMAP.md`](ROADMAP.md); cambi
   de cambios solo ve los apartados modificados.
 - Formatos Office modernos sin macros; no hay `.doc`/`.xls`/`.ppt` antiguos. Adjuntos de
   correo listados, no analizados. OCR de hasta 50 páginas por documento.
+- Tras actualizar el código hay que reiniciar `nexo serve` para que cargue las plantillas.
 - Las carpetas se sincronizan a petición (no en tiempo real); conectores en la nube solo como
   punto de extensión.
 - La importación web está limitada por `NEXO_MAX_IMPORT_MB`.

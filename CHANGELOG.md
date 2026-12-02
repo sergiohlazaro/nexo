@@ -5,6 +5,22 @@ numerarán a partir de la Fase 1.
 
 ## [Sin publicar]
 
+### 02-12-2026 — Revisión funcional (en pausa) y anonimización
+
+#### Corregido
+
+- Ficha de entidad: los enlaces «Ver fuente» con rutas de apartado largas se parten en
+  varias líneas en lugar de ensanchar la tarjeta bajo el panel lateral.
+- «Mis notas» y «Pendientes de aprendizaje»: separación entre el formulario, la lista y el
+  aviso de lista vacía.
+
+#### Cambiado
+
+- Documentación anonimizada: sin nombres de clientes ni detalles del equipo local (usuario,
+  IP, VPN, rutas de modelos) en `REQUISITOS.md`, `ENTORNO.md` y el ADR 0007.
+- README con captura de presentación (`docs/img/nexo-inicio.jpg`) y estado actual; ROADMAP
+  con el proyecto en espera y la lista de lo pendiente al retomarlo (§6).
+
 ### Fase 9 — 29/30-11-2026 — Base global cifrada, instancia limpia y calidad de la IA
 
 #### Añadido

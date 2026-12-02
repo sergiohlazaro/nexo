@@ -14,7 +14,7 @@ Uso individual, local-first, sin dependencias cloud obligatorias.
 
 ## Estado actual
 
-Fase: **9 — Base global cifrada, instancia limpia y calidad de la IA: implementada, pendiente de revisión en el navegador** (30-11-2026) (actualiza esta línea al cerrar cada fase).
+Fase: **9 — implementada; proyecto en espera desde el 02-12-2026 con la revisión funcional con documentación real a medias** (ver `ROADMAP.md` §6) (actualiza esta línea al cerrar cada fase).
 
 ## Decisiones (aprobadas en la Fase 0, 27-11-2026)
 
@@ -69,7 +69,7 @@ Todas aprobadas. ✅ confirmada respecto a la propuesta inicial · 🔄 cambiada
 
 ## Comandos
 
-Verificados el 30-11-2026 (Fases 1–9), desde la raíz del repositorio:
+Verificados el 30-11-2026 (Fases 1–9); `uv run pytest` en verde el 02-12-2026 (288 pruebas), desde la raíz del repositorio:
 
 - Entorno: `uv sync` (crea `.venv` con el Python 3.13 del sistema a partir de `uv.lock`)
 - Crear o migrar bases: `uv run nexo db upgrade`
